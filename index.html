@@ -1,0 +1,3857 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工具箱</title>
+<style>
+  :root { --bg:#f5f5f5; --card:#fff; --border:#ddd; --text:#333; --accent:#2563eb; --accent2:#1d4ed8; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 0 16px 40px; line-height: 1.5; }
+  .app { max-width: 1100px; margin: 0 auto; }
+
+  /* ===== 栏目导航 ===== */
+  .tabs { display: flex; justify-content: center; gap: 4px; border-bottom: 1px solid var(--border); padding: 18px 0 0; margin-bottom: 24px; flex-wrap: wrap; }
+  .tab { background: none; border: none; padding: 10px 26px; font-size: 15px; color: #666; cursor: pointer; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; transition: all .15s; font-family: inherit; }
+  .tab:hover { color: var(--accent); background: rgba(37,99,235,.05); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ===== 通用 ===== */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+  .card h2 { font-size: 1.05rem; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
+  .card h2 .num { background: var(--accent); color: #fff; border-radius: 50%; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; font-size: .8rem; flex: 0 0 auto; }
+  textarea, input[type="text"] { width: 100%; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; resize: vertical; background: #fafafa; line-height: 1.45; color: var(--text); }
+  textarea:focus, input[type="text"]:focus { outline: none; border-color: var(--accent); background: #fff; }
+  textarea[readonly] { background: #f3f4f6; }
+  ::placeholder { font-family: inherit; font-size: inherit; color: #9ca3af; opacity: 1; }
+  button { background: var(--accent); color: #fff; border: none; border-radius: 6px; padding: 9px 18px; font-size: .9rem; cursor: pointer; font-weight: 500; transition: background .15s; font-family: inherit; }
+  button:hover { background: var(--accent2); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.secondary { background: #6b7280; }
+  button.secondary:hover { background: #4b5563; }
+  select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: .9rem; background: #fff; color: var(--text); cursor: pointer; font-family: inherit; }
+  select:focus { outline: none; border-color: var(--accent); }
+  select:disabled { background: #f3f4f6; color: #9ca3af; cursor: not-allowed; }
+  label { font-size: .8rem; color: #555; display: block; margin-bottom: 5px; font-weight: 500; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 760px) { .row { grid-template-columns: 1fr; } }
+  .field { display: flex; flex-direction: column; }
+  .actions { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .actions label.inline, .toolbar label.inline { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: .9rem; color: var(--text); font-weight: 500; }
+  .toolbar { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .status { font-size: .85rem; padding: 9px 14px; border-radius: 6px; margin-top: 12px; display: none; }
+  .status.ok { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+  .status.err { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  .status.info { display: block; background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+  .out { margin-top: 14px; }
+  .hint { font-size: .78rem; color: #888; margin-top: 6px; }
+  .label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .label-row label { margin-bottom: 0; }
+
+  /* ===== 错误定位面板 ===== */
+  .err-box { margin-top: 14px; border: 1px solid #fecaca; border-radius: 8px; background: #fef2f2; overflow: hidden; }
+  .err-head { padding: 10px 14px; color: #991b1b; font-size: 13px; border-bottom: 1px solid #fecaca; font-weight: 600; }
+  .err-code { margin: 0; padding: 10px 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; overflow-x: auto; background: #fff; }
+  .err-row { display: flex; white-space: pre; line-height: 1.6; }
+  .err-row-active { background: #fef2f2; }
+  .err-ln { flex: 0 0 46px; text-align: right; padding-right: 10px; color: #9ca3af; user-select: none; }
+  .err-src { flex: 1; color: #374151; padding-right: 14px; }
+  .err-hit { background: #ef4444; color: #fff; border-radius: 2px; }
+
+  /* ===== 随机 / 二维码 ===== */
+  .checks { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+  .checks label.inline { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: .88rem; color: var(--text); font-weight: 500; cursor: pointer; }
+  .qr-preview { display: flex; justify-content: center; margin-top: 16px; }
+  .qr-preview canvas { max-width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--border); border-radius: 8px; background: #fff; padding: 4px; }
+  .qr-summary { text-align: center; font-size: .82rem; color: #666; margin-top: 10px; line-height: 1.7; }
+  .qr-summary b { color: var(--accent); font-weight: 600; }
+  .qr-adv { margin-top: 16px; padding-top: 16px; border-top: 1px dashed var(--border); display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+  .qr-adv[hidden] { display: none; }
+  .qr-adv .field select, .qr-adv .field input { width: 100%; }
+  #rxHighlight { min-height: 80px; max-height: 200px; overflow-y: auto; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: #fafafa; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px; white-space: pre-wrap; word-break: break-all; line-height: 1.45; }
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="tabs" id="tabs"></nav>
+  <main id="views"></main>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================
+ * 基础工具与通用函数
+ * ============================================================ */
+const QR_MAX_LENGTH = 1024;
+const RANDOM_NUM_MAX_COUNT = 1000;
+
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function indexToLineCol(text, index) {
+  let line = 1, col = 1;
+  const n = Math.min(index, text.length);
+  for (let i = 0; i < n; i++) {
+    if (text[i] === '\n') { line++; col = 1; } else col++;
+  }
+  return { line, col };
+}
+
+class FormatError extends Error {
+  constructor(message, index, text) {
+    super(message);
+    this.name = 'FormatError';
+    this.index = Math.max(0, Math.min(index == null ? 0 : index, (text || '').length));
+    const p = indexToLineCol(text || '', this.index);
+    this.line = p.line;
+    this.column = p.col;
+  }
+}
+
+function setStatusEl(el, msg, kind) {
+  el.textContent = msg;
+  el.className = 'status ' + (kind || 'info');
+}
+
+function renderErrorPanel(box, error, text) {
+  if (!error) { box.hidden = true; return; }
+  box.hidden = false;
+  const lines = text.split('\n');
+  const lineNo = error.line || 1;
+  const colNo = error.column || 1;
+  const from = Math.max(1, lineNo - 2);
+  const to = Math.min(lines.length, lineNo + 2);
+  let html = '<div class="err-head">✗ 第 ' + lineNo + ' 行，第 ' + colNo + ' 列：' + escapeHtml(error.message) + '</div>';
+  html += '<pre class="err-code">';
+  for (let ln = from; ln <= to; ln++) {
+    const content = lines[ln - 1] || '';
+    html += '<div class="err-row' + (ln === lineNo ? ' err-row-active' : '') + '">';
+    html += '<span class="err-ln">' + ln + '</span>';
+    if (ln === lineNo) {
+      const col = Math.max(0, Math.min(colNo - 1, content.length));
+      const before = escapeHtml(content.slice(0, col));
+      const hit = content.slice(col, col + 1);
+      const after = escapeHtml(content.slice(col + 1));
+      html += '<span class="err-src">' + before + '<span class="err-hit">' + (hit ? escapeHtml(hit) : ' ') + '</span>' + after + '</span>';
+    } else {
+      html += '<span class="err-src">' + escapeHtml(content) + '</span>';
+    }
+    html += '</div>';
+  }
+  html += '</pre>';
+  box.innerHTML = html;
+}
+
+function concatBytes(...arrays) {
+  const total = arrays.reduce((s, a) => s + a.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const a of arrays) { out.set(a, off); off += a.length; }
+  return out;
+}
+
+function pemToDer(pem) {
+  const b64 = pem.replace(/-----[^-]+-----/g, '').replace(/\s/g, '');
+  if (!b64) throw new Error('PEM 内容为空');
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function derToPem(der, type) {
+  const bytes = new Uint8Array(der);
+  let bin = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  const b64 = btoa(bin);
+  const lines = b64.match(/.{1,64}/g) || [];
+  return '-----BEGIN ' + type + '-----\n' + lines.join('\n') + '\n-----END ' + type + '-----';
+}
+
+function detectPemType(pem) {
+  const m = pem.match(/-----BEGIN ([^-]+)-----/);
+  return m ? m[1].trim() : null;
+}
+
+function encodeLength(len) {
+  if (len < 0x80) return new Uint8Array([len]);
+  const tmp = [];
+  let n = len;
+  while (n > 0) { tmp.unshift(n & 0xff); n >>>= 8; }
+  return new Uint8Array([0x80 | tmp.length, ...tmp]);
+}
+
+function encodeTlv(tag, content) {
+  const c = content instanceof Uint8Array ? content : new Uint8Array(content);
+  const lenBytes = encodeLength(c.length);
+  const out = new Uint8Array(1 + lenBytes.length + c.length);
+  out[0] = tag;
+  out.set(lenBytes, 1);
+  out.set(c, 1 + lenBytes.length);
+  return out;
+}
+
+const RSA_OID = new Uint8Array([0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01]);
+const NULL_PRM = new Uint8Array([0x05, 0x00]);
+
+function pkcs1PrivToPkcs8(der) {
+  const algId = encodeTlv(0x30, concatBytes(RSA_OID, NULL_PRM));
+  const version = new Uint8Array([0x02, 0x01, 0x00]);
+  const octet = encodeTlv(0x04, der);
+  return encodeTlv(0x30, concatBytes(version, algId, octet));
+}
+
+function pkcs1PubToSpki(der) {
+  const algId = encodeTlv(0x30, concatBytes(RSA_OID, NULL_PRM));
+  const bitStr = encodeTlv(0x03, concatBytes(new Uint8Array([0x00]), der));
+  return encodeTlv(0x30, concatBytes(algId, bitStr));
+}
+
+function normalizePem(raw, expected) {
+  const text = (raw || '').trim();
+  if (!text) throw new Error('内容为空');
+  const pubRe = /-----BEGIN ((?:RSA )?PUBLIC KEY)-----/;
+  const pubEndRe = /-----END ((?:RSA )?PUBLIC KEY)-----/;
+  const privRe = /-----BEGIN ((?:RSA )?PRIVATE KEY)-----/;
+  const privEndRe = /-----END ((?:RSA )?PRIVATE KEY)-----/;
+  const hasPub = pubRe.test(text) || pubEndRe.test(text);
+  const hasPriv = privRe.test(text) || privEndRe.test(text);
+  if (expected === 'private' && hasPub) throw new Error('私钥输入框中检测到公钥标记（PUBLIC KEY），请检查是否填错了位置');
+  if (expected === 'public' && hasPriv) throw new Error('公钥输入框中检测到私钥标记（PRIVATE KEY），请检查是否填错了位置');
+  const beginRe = expected === 'private' ? privRe : pubRe;
+  const endRe = expected === 'private' ? privEndRe : pubEndRe;
+  const defaultLabel = expected === 'private' ? 'PRIVATE KEY' : 'PUBLIC KEY';
+  const beginMatch = text.match(beginRe);
+  const endMatch = text.match(endRe);
+  if (beginMatch && endMatch) return text;
+  let label = defaultLabel;
+  if (beginMatch) label = beginMatch[1];
+  else if (endMatch) label = endMatch[1];
+  const b64 = text.replace(/-----[^-]+-----/g, '').replace(/\s/g, '');
+  if (!b64) throw new Error('未找到有效的密钥内容');
+  const lines = b64.match(/.{1,64}/g).join('\n');
+  return '-----BEGIN ' + label + '-----\n' + lines + '\n-----END ' + label + '-----';
+}
+
+async function importRsaPrivateKey(pem, hashAlgo = 'SHA-256') {
+  const type = detectPemType(pem);
+  let der = pemToDer(pem);
+  if (type === 'RSA PRIVATE KEY') der = pkcs1PrivToPkcs8(der);
+  else if (type !== 'PRIVATE KEY') throw new Error('未识别的私钥 PEM 类型："' + type + '"');
+  try {
+    return await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: hashAlgo }, true, ['sign']);
+  } catch (e) {
+    if (e.name === 'NotSupportedError') {
+      throw new Error('当前浏览器出于安全原因不再支持 ' + hashAlgo + ' 签名，请尝试更换浏览器（如 Firefox 或旧版 Chrome）。');
+    }
+    throw e;
+  }
+}
+
+async function importRsaPublicKey(pem, hashAlgo = 'SHA-256') {
+  const type = detectPemType(pem);
+  let der = pemToDer(pem);
+  if (type === 'RSA PUBLIC KEY') der = pkcs1PubToSpki(der);
+  else if (type !== 'PUBLIC KEY') throw new Error('未识别的公钥 PEM 类型："' + type + '"');
+  try {
+    return await crypto.subtle.importKey('spki', der, { name: 'RSASSA-PKCS1-v1_5', hash: hashAlgo }, true, ['verify']);
+  } catch (e) {
+    if (e.name === 'NotSupportedError') {
+      throw new Error('当前浏览器出于安全原因不再支持 ' + hashAlgo + ' 验签，请尝试更换浏览器（如 Firefox 或旧版 Chrome）。');
+    }
+    throw e;
+  }
+}
+
+function jwkModulusBits(nB64Url) {
+  const b64 = nB64Url.replace(/-/g, '+').replace(/_/g, '/');
+  const pad = b64.length % 4 ? '='.repeat(4 - b64.length % 4) : '';
+  const bin = atob(b64 + pad);
+  let i = 0;
+  while (i < bin.length && bin.charCodeAt(i) === 0) i++;
+  if (i === bin.length) return 0;
+  let first = bin.charCodeAt(i), bits = 0;
+  while (first > 0) { bits++; first >>= 1; }
+  return (bin.length - i - 1) * 8 + bits;
+}
+
+/* ============================================================
+ * MD5 算法实现
+ * ============================================================ */
+function md5(string) {
+  function RotateLeft(lValue, iShiftBits) { return (lValue<<iShiftBits) | (lValue>>>(32-iShiftBits)); }
+  function AddUnsigned(lX,lY) {
+    var lX4,lY4,lX8,lY8,lResult;
+    lX8 = (lX & 0x80000000); lY8 = (lY & 0x80000000);
+    lX4 = (lX & 0x40000000); lY4 = (lY & 0x40000000);
+    lResult = (lX & 0x3FFFFFFF)+(lY & 0x3FFFFFFF);
+    if (lX4 & lY4) return (lResult ^ 0x80000000 ^ lX8 ^ lY8);
+    if (lX4 | lY4) {
+      if (lResult & 0x40000000) return (lResult ^ 0xC0000000 ^ lX8 ^ lY8);
+      else return (lResult ^ 0x40000000 ^ lX8 ^ lY8);
+    } else return (lResult ^ lX8 ^ lY8);
+  }
+  function F(x,y,z) { return (x & y) | ((~x) & z); }
+  function G(x,y,z) { return (x & z) | (y & (~z)); }
+  function H(x,y,z) { return (x ^ y ^ z); }
+  function I(x,y,z) { return (y ^ (x | (~z))); }
+  function FF(a,b,c,d,x,s,ac) { a = AddUnsigned(a, AddUnsigned(AddUnsigned(F(b, c, d), x), ac)); return AddUnsigned(RotateLeft(a, s), b); }
+  function GG(a,b,c,d,x,s,ac) { a = AddUnsigned(a, AddUnsigned(AddUnsigned(G(b, c, d), x), ac)); return AddUnsigned(RotateLeft(a, s), b); }
+  function HH(a,b,c,d,x,s,ac) { a = AddUnsigned(a, AddUnsigned(AddUnsigned(H(b, c, d), x), ac)); return AddUnsigned(RotateLeft(a, s), b); }
+  function II(a,b,c,d,x,s,ac) { a = AddUnsigned(a, AddUnsigned(AddUnsigned(I(b, c, d), x), ac)); return AddUnsigned(RotateLeft(a, s), b); }
+  function ConvertToWordArray(string) {
+    var lWordCount;
+    var lMessageLength = string.length;
+    var lNumberOfWords_temp1=lMessageLength + 8;
+    var lNumberOfWords_temp2=(lNumberOfWords_temp1-(lNumberOfWords_temp1 % 64))/64;
+    var lNumberOfWords = (lNumberOfWords_temp2+1)*16;
+    var lWordArray=Array(lNumberOfWords-1);
+    var lBytePosition = 0;
+    var lByteCount = 0;
+    while ( lByteCount < lMessageLength ) {
+      lWordCount = (lByteCount-(lByteCount % 4))/4;
+      lBytePosition = (lByteCount % 4)*8;
+      lWordArray[lWordCount] = (lWordArray[lWordCount] | (string.charCodeAt(lByteCount)<<lBytePosition));
+      lByteCount++;
+    }
+    lWordCount = (lByteCount-(lByteCount % 4))/4;
+    lBytePosition = (lByteCount % 4)*8;
+    lWordArray[lWordCount] = lWordArray[lWordCount] | (0x80<<lBytePosition);
+    lWordArray[lNumberOfWords-2] = lMessageLength<<3;
+    lWordArray[lNumberOfWords-1] = lMessageLength>>>29;
+    return lWordArray;
+  }
+  function WordToHex(lValue) {
+    var WordToHexValue="",WordToHexValue_temp="",lByte,lCount;
+    for (lCount = 0;lCount<=3;lCount++) {
+      lByte = (lValue>>>(lCount*8)) & 255;
+      WordToHexValue_temp = "0" + lByte.toString(16);
+      WordToHexValue = WordToHexValue + WordToHexValue_temp.substr(WordToHexValue_temp.length-2,2);
+    }
+    return WordToHexValue;
+  }
+  function Utf8Encode(string) {
+    string = string.replace(/\r\n/g,"\n");
+    var utftext = "";
+    for (var n = 0; n < string.length; n++) {
+      var c = string.charCodeAt(n);
+      if (c < 128) utftext += String.fromCharCode(c);
+      else if((c > 127) && (c < 2048)) {
+        utftext += String.fromCharCode((c >> 6) | 192);
+        utftext += String.fromCharCode((c & 63) | 128);
+      } else {
+        utftext += String.fromCharCode((c >> 12) | 224);
+        utftext += String.fromCharCode(((c >> 6) & 63) | 128);
+        utftext += String.fromCharCode((c & 63) | 128);
+      }
+    }
+    return utftext;
+  }
+  var x=Array(), k,AA,BB,CC,DD,a,b,c,d;
+  var S11=7, S12=12, S13=17, S14=22, S21=5, S22=9, S23=14, S24=20;
+  var S31=4, S32=11, S33=16, S34=23, S41=6, S42=10, S43=15, S44=21;
+  string = Utf8Encode(string); x = ConvertToWordArray(string);
+  a = 0x67452301; b = 0xEFCDAB89; c = 0x98BADCFE; d = 0x10325476;
+  for (k=0;k<x.length;k+=16) {
+    AA=a; BB=b; CC=c; DD=d;
+    a=FF(a,b,c,d,x[k+0], S11,0xD76AA478); d=FF(d,a,b,c,x[k+1], S12,0xE8C7B756);
+    c=FF(c,d,a,b,x[k+2], S13,0x242070DB); b=FF(b,c,d,a,x[k+3], S14,0xC1BDCEEE);
+    a=FF(a,b,c,d,x[k+4], S11,0xF57C0FAF); d=FF(d,a,b,c,x[k+5], S12,0x4787C62A);
+    c=FF(c,d,a,b,x[k+6], S13,0xA8304613); b=FF(b,c,d,a,x[k+7], S14,0xFD469501);
+    a=FF(a,b,c,d,x[k+8], S11,0x698098D8); d=FF(d,a,b,c,x[k+9], S12,0x8B44F7AF);
+    c=FF(c,d,a,b,x[k+10],S13,0xFFFF5BB1); b=FF(b,c,d,a,x[k+11],S14,0x895CD7BE);
+    a=FF(a,b,c,d,x[k+12],S11,0x6B901122); d=FF(d,a,b,c,x[k+13],S12,0xFD987193);
+    c=FF(c,d,a,b,x[k+14],S13,0xA679438E); b=FF(b,c,d,a,x[k+15],S14,0x49B40821);
+    a=GG(a,b,c,d,x[k+1], S21,0xF61E2562); d=GG(d,a,b,c,x[k+6], S22,0xC040B340);
+    c=GG(c,d,a,b,x[k+11],S23,0x265E5A51); b=GG(b,c,d,a,x[k+0], S24,0xE9B6C7AA);
+    a=GG(a,b,c,d,x[k+5], S21,0xD62F105D); d=GG(d,a,b,c,x[k+10],S22,0x2441453);
+    c=GG(c,d,a,b,x[k+15],S23,0xD8A1E681); b=GG(b,c,d,a,x[k+4], S24,0xE7D3FBC8);
+    a=GG(a,b,c,d,x[k+9], S21,0x21E1CDE6); d=GG(d,a,b,c,x[k+14],S22,0xC33707D6);
+    c=GG(c,d,a,b,x[k+3], S23,0xF4D50D87); b=GG(b,c,d,a,x[k+8], S24,0x455A14ED);
+    a=GG(a,b,c,d,x[k+13],S21,0xA9E3E905); d=GG(d,a,b,c,x[k+2], S22,0xFCEFA3F8);
+    c=GG(c,d,a,b,x[k+7], S23,0x676F02D9); b=GG(b,c,d,a,x[k+12],S24,0x8D2A4C8A);
+    a=HH(a,b,c,d,x[k+5], S31,0xFFFA3942); d=HH(d,a,b,c,x[k+8], S32,0x8771F681);
+    c=HH(c,d,a,b,x[k+11],S33,0x6D9D6122); b=HH(b,c,d,a,x[k+14],S34,0xFDE5380C);
+    a=HH(a,b,c,d,x[k+1], S31,0xA4BEEA44); d=HH(d,a,b,c,x[k+4], S32,0x4BDECFA9);
+    c=HH(c,d,a,b,x[k+7], S33,0xF6BB4B60); b=HH(b,c,d,a,x[k+10],S34,0xBEBFBC70);
+    a=HH(a,b,c,d,x[k+13],S31,0x289B7EC6); d=HH(d,a,b,c,x[k+0], S32,0xEAA127FA);
+    c=HH(c,d,a,b,x[k+3], S33,0xD4EF3085); b=HH(b,c,d,a,x[k+6], S34,0x4881D05);
+    a=HH(a,b,c,d,x[k+9], S31,0xD9D4D039); d=HH(d,a,b,c,x[k+12],S32,0xE6DB99E5);
+    c=HH(c,d,a,b,x[k+15],S33,0x1FA27CF8); b=HH(b,c,d,a,x[k+2], S34,0xC4AC5665);
+    a=II(a,b,c,d,x[k+0], S41,0xF4292244); d=II(d,a,b,c,x[k+7], S42,0x432AFF97);
+    c=II(c,d,a,b,x[k+14],S43,0xAB9423A7); b=II(b,c,d,a,x[k+5], S44,0xFC93A039);
+    a=II(a,b,c,d,x[k+12],S41,0x655B59C3); d=II(d,a,b,c,x[k+3], S42,0x8F0CCC92);
+    c=II(c,d,a,b,x[k+10],S43,0xFFEFF47D); b=II(b,c,d,a,x[k+1], S44,0x85845DD1);
+    a=II(a,b,c,d,x[k+8], S41,0x6FA87E4F); d=II(d,a,b,c,x[k+15],S42,0xFE2CE6E0);
+    c=II(c,d,a,b,x[k+6], S43,0xA3014314); b=II(b,c,d,a,x[k+13],S44,0x4E0811A1);
+    a=II(a,b,c,d,x[k+4], S41,0xF7537E82); d=II(d,a,b,c,x[k+11],S42,0xBD3AF235);
+    c=II(c,d,a,b,x[k+2], S43,0x2AD7D2BB); b=II(b,c,d,a,x[k+9], S44,0xEB86D391);
+    a=AddUnsigned(a,AA); b=AddUnsigned(b,BB); c=AddUnsigned(c,CC); d=AddUnsigned(d,DD);
+  }
+  return (WordToHex(a)+WordToHex(b)+WordToHex(c)+WordToHex(d)).toUpperCase();
+}
+
+function checkBrackets(tokens, text, cfg) {
+  const stack = [];
+  for (const tk of tokens) {
+    if (tk.t !== 'punc') continue;
+    const r = tk.raw;
+    if (cfg.open.indexOf(r) >= 0) stack.push(tk);
+    else if (cfg.close.indexOf(r) >= 0) {
+      if (!stack.length) throw new FormatError('多余的 "' + r + '"', tk.start, text);
+      const top = stack[stack.length - 1];
+      if (cfg.map[r] !== top.raw) throw new FormatError('"' + r + '" 与前面的 "' + top.raw + '" 不匹配', tk.start, text);
+      stack.pop();
+    }
+  }
+  if (stack.length) {
+    const top = stack[stack.length - 1];
+    throw new FormatError('"' + top.raw + '" 未闭合', top.start, text);
+  }
+}
+
+/* ============================================================
+ * 栏目注册
+ * ============================================================ */
+const MODULES = [
+  { id: 'rsa',    name: 'RSA密钥工具', render: renderRsa,    mount: mountRsa },
+  { id: 'sign',   name: '加签/验签',   render: renderSign,   mount: mountSign },
+  { id: 'encrypt',name: '加密/解密',   render: renderEncrypt,mount: mountEncrypt },
+  { id: 'codec',  name: '编码/解码',   render: renderCodec,  mount: mountCodec },
+  { id: 'format', name: '格式化/压缩', render: renderFormat, mount: mountFormat },
+  { id: 'timestamp', name: '时间戳转换', render: renderTimestamp, mount: mountTimestamp },
+  { id: 'regex',  name: '正则表达式',  render: renderRegex,  mount: mountRegex },
+  { id: 'random', name: '随机/二维码', render: renderRandom, mount: mountRandom }
+];
+
+function initApp() {
+  const tabsEl = $('#tabs');
+  const viewsEl = $('#views');
+  MODULES.forEach(m => {
+    const btn = document.createElement('button');
+    btn.className = 'tab';
+    btn.dataset.id = m.id;
+    btn.textContent = m.name;
+    btn.addEventListener('click', () => switchTo(m.id));
+    tabsEl.appendChild(btn);
+
+    const view = document.createElement('section');
+    view.className = 'view';
+    view.id = 'view-' + m.id;
+    view.innerHTML = m.render();
+    viewsEl.appendChild(view);
+  });
+  MODULES.forEach(m => {
+    const root = $('#view-' + m.id);
+    if (m.mount) m.mount(root);
+  });
+  switchTo(MODULES[0].id);
+}
+
+function switchTo(id) {
+  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.id === id));
+  $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
+}
+
+/* ============================================================
+ * 栏目一：RSA 密钥工具
+ * ============================================================ */
+function renderRsa() {
+  return `
+  <div class="card">
+    <h2><span class="num">1</span>生成 RSA 密钥对</h2>
+    <div class="actions">
+      <label class="inline" for="genBits">密钥长度：
+        <select id="genBits">
+          <option value="1024">1024 位</option>
+          <option value="2048" selected>2048 位</option>
+          <option value="3072">3072 位</option>
+          <option value="4096">4096 位</option>
+        </select>
+      </label>
+      <button id="btnGen">生成密钥对</button>
+    </div>
+    <div class="out">
+      <div class="row">
+        <div class="field">
+          <div class="label-row">
+            <label>私钥 (PKCS#8 PEM)</label>
+            <button class="secondary" id="btnCopyGenPriv">复制私钥</button>
+          </div>
+          <textarea id="genPriv" rows="7" readonly placeholder="点击上方按钮生成…"></textarea>
+        </div>
+        <div class="field">
+          <div class="label-row">
+            <label>公钥 (X.509 PEM)</label>
+            <button class="secondary" id="btnCopyGenPub">复制公钥</button>
+          </div>
+          <textarea id="genPub" rows="7" readonly placeholder="点击上方按钮生成…"></textarea>
+        </div>
+      </div>
+      <div class="hint">生成后可点击文本框全选，或使用下面的按钮将私钥/公钥填入下方各操作区。</div>
+      <div class="actions"><button class="secondary" id="btnUseGen">填入下方所有表单</button></div>
+    </div>
+    <div class="status" id="genStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span>校验公私钥是否配对</h2>
+    <div class="row">
+      <div class="field">
+        <div class="label-row">
+          <label>私钥（PKCS#8 或 PKCS#1）</label>
+          <button class="secondary" id="btnClearValPriv">清空</button>
+        </div>
+        <textarea id="valPriv" rows="6" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+      </div>
+      <div class="field">
+        <div class="label-row">
+          <label>公钥（X.509 或 PKCS#1）</label>
+          <button class="secondary" id="btnClearValPub">清空</button>
+        </div>
+        <textarea id="valPub" rows="6" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+      </div>
+    </div>
+    <div class="actions"><button id="btnVal">校验</button></div>
+    <div class="status" id="valStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">3</span>根据私钥推导公钥</h2>
+    <div class="field">
+      <div class="label-row">
+        <label>私钥</label>
+        <button class="secondary" id="btnClearDerPriv">清空</button>
+      </div>
+      <textarea id="derPriv" rows="6" placeholder="粘贴私钥，将输出对应的公钥"></textarea>
+    </div>
+    <div class="actions"><button id="btnDer">推导公钥</button></div>
+    <div class="out">
+      <div class="field"><label>推导出的公钥 (X.509 PEM)</label><textarea id="derPub" rows="6" readonly></textarea></div>
+    </div>
+    <div class="status" id="derStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">4</span>转为 PKCS#8 / X.509 格式</h2>
+    <div class="row">
+      <div class="field">
+        <div class="label-row">
+          <label>私钥（可留空）</label>
+          <button class="secondary" id="btnClearCnvPriv">清空</button>
+        </div>
+        <textarea id="cnvPriv" rows="6" placeholder="支持 PKCS#1 / PKCS#8，输出 PKCS#8 PEM"></textarea>
+      </div>
+      <div class="field">
+        <div class="label-row">
+          <label>公钥（可留空）</label>
+          <button class="secondary" id="btnClearCnvPub">清空</button>
+        </div>
+        <textarea id="cnvPub" rows="6" placeholder="支持 PKCS#1 / X.509，输出 X.509 PEM"></textarea>
+      </div>
+    </div>
+    <div class="actions"><button id="btnCnv">转换</button></div>
+    <div class="out">
+      <div class="row">
+        <div class="field"><label>PKCS#8 私钥</label><textarea id="cnvOutPriv" rows="6" readonly></textarea></div>
+        <div class="field"><label>X.509 公钥</label><textarea id="cnvOutPub" rows="6" readonly></textarea></div>
+      </div>
+    </div>
+    <div class="status" id="cnvStatus"></div>
+  </div>`;
+}
+
+function mountRsa(root) {
+  const q = sel => $(sel, root);
+  
+  async function doGenerate() {
+    const statusEl = q('#genStatus');
+    statusEl.className = 'status';
+    const btn = q('#btnGen');
+    btn.disabled = true;
+    const bits = parseInt(q('#genBits').value, 10);
+    const orig = btn.textContent;
+    btn.textContent = '生成中…';
+    try {
+      const kp = await crypto.subtle.generateKey(
+        { name: 'RSASSA-PKCS1-v1_5', modulusLength: bits, publicExponent: new Uint8Array([0x01, 0x00, 0x01]), hash: 'SHA-256' },
+        true, ['sign', 'verify']
+      );
+      const pkcs8 = await crypto.subtle.exportKey('pkcs8', kp.privateKey);
+      const spki = await crypto.subtle.exportKey('spki', kp.publicKey);
+      q('#genPriv').value = derToPem(pkcs8, 'PRIVATE KEY');
+      q('#genPub').value = derToPem(spki, 'PUBLIC KEY');
+      setStatusEl(statusEl, '✓ 已生成 RSA ' + bits + ' 位密钥对', 'ok');
+    } catch (e) {
+      setStatusEl(statusEl, '生成失败：' + (e.message || e) + '（部分浏览器对 ' + bits + ' 位 RSA 密钥生成有限制，可换其他长度）', 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+
+  async function doValidate() {
+    const statusEl = q('#valStatus');
+    statusEl.className = 'status';
+    const privRaw = q('#valPriv').value.trim();
+    const pubRaw = q('#valPub').value.trim();
+    if (!privRaw) return setStatusEl(statusEl, '请填写私钥', 'err');
+    if (!pubRaw) return setStatusEl(statusEl, '请填写公钥', 'err');
+    try {
+      const privPem = normalizePem(privRaw, 'private');
+      const pubPem = normalizePem(pubRaw, 'public');
+      const priv = await importRsaPrivateKey(privPem);
+      const pub = await importRsaPublicKey(pubPem);
+      const privJwk = await crypto.subtle.exportKey('jwk', priv);
+      const pubJwk = await crypto.subtle.exportKey('jwk', pub);
+      const match = privJwk.n === pubJwk.n && privJwk.e === pubJwk.e;
+      const bits = jwkModulusBits(pubJwk.n);
+      setStatusEl(statusEl,
+        match ? '✓ 公私钥匹配（RSA ' + bits + ' 位，模数 n 与公钥指数 e 一致）' : '✗ 公私钥不匹配（公钥为 RSA ' + bits + ' 位）',
+        match ? 'ok' : 'err');
+    } catch (e) {
+      setStatusEl(statusEl, '校验失败：' + (e.message || e), 'err');
+    }
+  }
+
+  async function doDerive() {
+    const statusEl = q('#derStatus');
+    statusEl.className = 'status';
+    q('#derPub').value = '';
+    const privRaw = q('#derPriv').value.trim();
+    if (!privRaw) return setStatusEl(statusEl, '请填写私钥', 'err');
+    try {
+      const privPem = normalizePem(privRaw, 'private');
+      const priv = await importRsaPrivateKey(privPem);
+      const privJwk = await crypto.subtle.exportKey('jwk', priv);
+      const pubJwk = { kty: 'RSA', n: privJwk.n, e: privJwk.e, alg: 'RS256', ext: true, key_ops: ['verify'] };
+      const pub = await crypto.subtle.importKey('jwk', pubJwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, true, ['verify']);
+      const spki = await crypto.subtle.exportKey('spki', pub);
+      q('#derPub').value = derToPem(spki, 'PUBLIC KEY');
+      const bits = jwkModulusBits(privJwk.n);
+      setStatusEl(statusEl, '✓ 已根据私钥推导出公钥（RSA ' + bits + ' 位）', 'ok');
+    } catch (e) {
+      setStatusEl(statusEl, '推导失败：' + (e.message || e), 'err');
+    }
+  }
+
+  async function doConvert() {
+    const statusEl = q('#cnvStatus');
+    statusEl.className = 'status';
+    q('#cnvOutPriv').value = '';
+    q('#cnvOutPub').value = '';
+    const privRaw = q('#cnvPriv').value.trim();
+    const pubRaw = q('#cnvPub').value.trim();
+    if (!privRaw && !pubRaw) return setStatusEl(statusEl, '请至少填写私钥或公钥', 'err');
+    try {
+      let bits = 0;
+      if (privRaw) {
+        const privPem = normalizePem(privRaw, 'private');
+        const priv = await importRsaPrivateKey(privPem);
+        const pkcs8 = await crypto.subtle.exportKey('pkcs8', priv);
+        q('#cnvOutPriv').value = derToPem(pkcs8, 'PRIVATE KEY');
+        const privJwk = await crypto.subtle.exportKey('jwk', priv);
+        bits = jwkModulusBits(privJwk.n);
+      }
+      if (pubRaw) {
+        const pubPem = normalizePem(pubRaw, 'public');
+        const pub = await importRsaPublicKey(pubPem);
+        const spki = await crypto.subtle.exportKey('spki', pub);
+        q('#cnvOutPub').value = derToPem(spki, 'PUBLIC KEY');
+        if (!bits) {
+          const pubJwk = await crypto.subtle.exportKey('jwk', pub);
+          bits = jwkModulusBits(pubJwk.n);
+        }
+      }
+      setStatusEl(statusEl, '✓ 转换完成' + (bits ? '（RSA ' + bits + ' 位）' : ''), 'ok');
+    } catch (e) {
+      setStatusEl(statusEl, '转换失败：' + (e.message || e), 'err');
+    }
+  }
+
+  function fillFromGenerated() {
+    const statusEl = q('#genStatus');
+    const priv = q('#genPriv').value;
+    const pub = q('#genPub').value;
+    if (!priv || !pub) return setStatusEl(statusEl, '请先生成密钥对', 'err');
+    q('#valPriv').value = priv; q('#valPub').value = pub;
+    q('#derPriv').value = priv;
+    q('#cnvPriv').value = priv; q('#cnvPub').value = pub;
+    q('#valStatus').className = 'status';
+    q('#derStatus').className = 'status';
+    q('#cnvStatus').className = 'status';
+    setStatusEl(statusEl, '✓ 已将密钥对填入下方各表单', 'ok');
+  }
+
+  q('#btnGen').addEventListener('click', doGenerate);
+  q('#btnVal').addEventListener('click', doValidate);
+  q('#btnDer').addEventListener('click', doDerive);
+  q('#btnCnv').addEventListener('click', doConvert);
+  q('#btnUseGen').addEventListener('click', fillFromGenerated);
+
+  q('#btnCopyGenPriv').addEventListener('click', () => {
+    const val = q('#genPriv').value;
+    if (!val) return setStatusEl(q('#genStatus'), '私钥为空', 'err');
+    navigator.clipboard.writeText(val).then(() => setStatusEl(q('#genStatus'), '✓ 已复制私钥', 'ok'));
+  });
+  q('#btnCopyGenPub').addEventListener('click', () => {
+    const val = q('#genPub').value;
+    if (!val) return setStatusEl(q('#genStatus'), '公钥为空', 'err');
+    navigator.clipboard.writeText(val).then(() => setStatusEl(q('#genStatus'), '✓ 已复制公钥', 'ok'));
+  });
+
+  q('#btnClearValPriv').addEventListener('click', () => { q('#valPriv').value = ''; q('#valPriv').focus(); });
+  q('#btnClearValPub').addEventListener('click', () => { q('#valPub').value = ''; q('#valPub').focus(); });
+  q('#btnClearDerPriv').addEventListener('click', () => { q('#derPriv').value = ''; q('#derPriv').focus(); });
+  q('#btnClearCnvPriv').addEventListener('click', () => { q('#cnvPriv').value = ''; q('#cnvPriv').focus(); });
+  q('#btnClearCnvPub').addEventListener('click', () => { q('#cnvPub').value = ''; q('#cnvPub').focus(); });
+}
+
+/* ============================================================
+ * 栏目二：加签/验签
+ * ============================================================ */
+function renderSign() {
+  return `
+  <div class="card">
+    <h2><span class="num">1</span>加签/验签</h2>
+    <div class="toolbar">
+      <label class="inline" for="signAlgo">算法：
+        <select id="signAlgo">
+          <option value="pt_rsa">PT RSA</option>
+          <option value="rsa">RSA</option>
+        </select>
+      </label>
+      <button id="btnFormatSignJson" style="display:block">格式化</button>
+    </div>
+    <div class="field">
+      <div class="label-row">
+        <label id="signTextLabel">原文（JSON格式）</label>
+        <button class="secondary" id="btnClearSignText">清空</button>
+      </div>
+      <textarea id="signText" rows="4" placeholder="输入需要加签的原文..."></textarea>
+    </div>
+    <div class="row" style="margin-top: 14px;">
+      <div class="field">
+        <div class="label-row">
+          <label>私钥（用于生成签名）</label>
+          <button class="secondary" id="btnClearSignPriv">清空</button>
+        </div>
+        <textarea id="signPriv" rows="6" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+      </div>
+      <div class="field">
+        <div class="label-row">
+          <label>公钥（用于验证签名）</label>
+          <button class="secondary" id="btnClearSignPub">清空</button>
+        </div>
+        <textarea id="signPub" rows="6" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="btnDoSign">生成签名</button>
+      <button id="btnDoVerify">验证签名</button>
+    </div>
+    <div class="status" id="signStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span>结果与比对</h2>
+    <div class="field" id="signMid1Wrap" style="display:none; margin-bottom: 14px;">
+      <label>中间值1（变换，并排序）</label>
+      <textarea id="signMid1" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" id="signMid2Wrap" style="display:none; margin-bottom: 14px;">
+      <label>中间值2（追加{}）</label>
+      <textarea id="signMid2" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" id="signMid3Wrap" style="display:none; margin-bottom: 14px;">
+      <label>中间值3（SHA256 Hash化）</label>
+      <textarea id="signMid3" rows="2" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" id="signMid4Wrap" style="display:none; margin-bottom: 14px;">
+      <label>中间值4（SHA1withRSA）</label>
+      <textarea id="signMid4" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" id="signMid5Wrap" style="display:none; margin-bottom: 14px;">
+      <label>中间值5（Base64一次）</label>
+      <textarea id="signMid5" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" id="signMid6Wrap" style="display:none; margin-bottom: 14px;">
+      <label>中间值6（Base64二次）</label>
+      <textarea id="signMid6" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+
+    <div class="field">
+      <div class="label-row">
+        <label>生成的签名</label>
+        <button class="secondary" id="btnCopySign">复制签名</button>
+      </div>
+      <textarea id="signOutput" rows="4" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" style="margin-top: 14px;">
+      <div class="label-row">
+        <label>比对签名 (可留空，Base64)</label>
+        <button class="secondary" id="btnClearSignCompare">清空</button>
+      </div>
+      <textarea id="signCompare" rows="3" placeholder="粘贴已有的签名进行比对..."></textarea>
+    </div>
+    <div class="status" id="signCompareStatus"></div>
+  </div>`;
+}
+
+function mountSign(root) {
+  const q = sel => $(sel, root);
+  const algoEl = q('#signAlgo');
+  const btnFormatSignJson = q('#btnFormatSignJson');
+  const signTextLabel = q('#signTextLabel');
+  
+  const midWraps = [q('#signMid1Wrap'), q('#signMid2Wrap'), q('#signMid3Wrap'), q('#signMid4Wrap'), q('#signMid5Wrap'), q('#signMid6Wrap')];
+  const midVals = [q('#signMid1'), q('#signMid2'), q('#signMid3'), q('#signMid4'), q('#signMid5'), q('#signMid6')];
+
+  function syncAlgoUI() {
+    const isPtRsa = algoEl.value === 'pt_rsa';
+    signTextLabel.textContent = isPtRsa ? '原文（JSON格式）' : '原文';
+    btnFormatSignJson.style.display = isPtRsa ? '' : 'none';
+    midWraps.forEach(w => w.style.display = isPtRsa ? '' : 'none');
+    
+    q('#signStatus').className = 'status';
+    q('#signCompareStatus').className = 'status';
+    midVals.forEach(v => v.value = '');
+    q('#signOutput').value = '';
+  }
+
+  algoEl.addEventListener('change', syncAlgoUI);
+  syncAlgoUI();
+
+  function checkCompare() {
+    const out = q('#signOutput').value.trim();
+    const cmp = q('#signCompare').value.trim();
+    const sEl = q('#signCompareStatus');
+    if (!cmp) { sEl.className = 'status'; return; }
+    if (out === cmp) setStatusEl(sEl, '✓ 签名比对一致', 'ok');
+    else setStatusEl(sEl, '✗ 签名比对不一致', 'err');
+  }
+
+  function buildPaytreeString(obj) {
+    if (obj === null || obj === undefined) return '';
+    if (typeof obj !== 'object') return String(obj);
+
+    if (Array.isArray(obj)) {
+      if (obj.length === 0) return '[]';
+      return '[' + obj.map(item => {
+        if (typeof item === 'object' && item !== null) {
+          if (Array.isArray(item)) return buildPaytreeString(item);
+          return '{' + buildObjectStr(item) + '}';
+        }
+        return String(item);
+      }).join(',') + ']';
+    }
+
+    return '{' + buildObjectStr(obj) + '}';
+  }
+
+  function buildObjectStr(obj) {
+    const keys = Object.keys(obj).sort((a, b) => {
+      const la = a.toLowerCase(), lb = b.toLowerCase();
+      if (la < lb) return -1;
+      if (la > lb) return 1;
+      return 0;
+    });
+
+    const pairs = [];
+    for (const k of keys) {
+      if (k === 'sign') continue;
+      const v = obj[k];
+      if (v === null) continue;
+      if (typeof v === 'object') {
+        if (Array.isArray(v)) {
+          pairs.push(k + '=' + buildPaytreeString(v));
+        } else {
+          if (Object.keys(v).length === 0) {
+            pairs.push(k + '={}');
+          } else {
+            pairs.push(k + '={' + buildObjectStr(v) + '}');
+          }
+        }
+      } else {
+        pairs.push(k + '=' + String(v));
+      }
+    }
+    return pairs.join('&');
+  }
+
+  async function doSign() {
+    const statusEl = q('#signStatus');
+    statusEl.className = 'status';
+    const algo = algoEl.value;
+    const text = q('#signText').value;
+    const privRaw = q('#signPriv').value.trim();
+    
+    if (!text) return setStatusEl(statusEl, '请输入原文', 'err');
+    if (!privRaw) return setStatusEl(statusEl, '请输入私钥', 'err');
+
+    try {
+      const privPem = normalizePem(privRaw, 'private');
+      const priv = await importRsaPrivateKey(privPem, algo === 'pt_rsa' ? 'SHA-1' : 'SHA-256');
+
+      if (algo === 'rsa') {
+        midVals.forEach(v => v.value = '');
+        const data = new TextEncoder().encode(text);
+        const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', priv, data);
+        const sigB64 = btoa(String.fromCharCode(...new Uint8Array(sig)));
+        q('#signOutput').value = sigB64;
+        setStatusEl(statusEl, '✓ 加签成功', 'ok');
+      } else if (algo === 'pt_rsa') {
+        const obj = parseJsonStrict(text);
+        
+        if ('sign' in obj) {
+          q('#signCompare').value = typeof obj.sign === 'string' ? obj.sign : String(obj.sign);
+        }
+
+        let mid1 = buildObjectStr(obj);
+        midVals[0].value = mid1;
+
+        let mid2 = '{' + mid1 + '}';
+        midVals[1].value = mid2;
+
+        const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(mid2));
+        const hashHex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+        midVals[2].value = hashHex;
+
+        const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', priv, new TextEncoder().encode(hashHex));
+        const sigBytes = new Uint8Array(sig);
+
+        const sigHex = Array.from(sigBytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+        midVals[3].value = sigHex;
+
+        const sigB64_1 = btoa(String.fromCharCode(...sigBytes));
+        midVals[4].value = sigB64_1;
+
+        const sigB64_2 = btoa(sigB64_1);
+        midVals[5].value = sigB64_2;
+
+        q('#signOutput').value = sigB64_2;
+        setStatusEl(statusEl, '✓ 加签成功', 'ok');
+      }
+      checkCompare();
+    } catch (e) {
+      q('#signOutput').value = '';
+      setStatusEl(statusEl, '✗ 加签失败：' + (e.message || e), 'err');
+    }
+  }
+
+  async function doVerify() {
+    const statusEl = q('#signStatus');
+    statusEl.className = 'status';
+    const algo = algoEl.value;
+    const text = q('#signText').value;
+    const pubRaw = q('#signPub').value.trim();
+    const sigB64 = q('#signOutput').value.trim() || q('#signCompare').value.trim();
+    
+    if (!text) return setStatusEl(statusEl, '请输入原文', 'err');
+    if (!pubRaw) return setStatusEl(statusEl, '请输入公钥', 'err');
+    if (!sigB64) return setStatusEl(statusEl, '请先生成签名或输入比对签名', 'err');
+
+    try {
+      const pubPem = normalizePem(pubRaw, 'public');
+      const pub = await importRsaPublicKey(pubPem, algo === 'pt_rsa' ? 'SHA-1' : 'SHA-256');
+
+      if (algo === 'rsa') {
+        const data = new TextEncoder().encode(text);
+        const sig = new Uint8Array(atob(sigB64).split('').map(c => c.charCodeAt(0)));
+        const isValid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pub, sig, data);
+        setStatusEl(statusEl, isValid ? '✓ 验签成功，签名有效' : '✗ 验签失败，签名无效', isValid ? 'ok' : 'err');
+      } else if (algo === 'pt_rsa') {
+        const obj = parseJsonStrict(text);
+        let mid1 = buildObjectStr(obj);
+        let mid2 = '{' + mid1 + '}';
+        const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(mid2));
+        const hashHex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+
+        const sigB64_1 = atob(sigB64);
+        const sig = new Uint8Array(atob(sigB64_1).split('').map(c => c.charCodeAt(0)));
+        
+        const isValid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pub, sig, new TextEncoder().encode(hashHex));
+        setStatusEl(statusEl, isValid ? '✓ 验签成功，签名有效' : '✗ 验签失败，签名无效', isValid ? 'ok' : 'err');
+      }
+    } catch (e) {
+      setStatusEl(statusEl, '✗ 验签异常：' + (e.message || e), 'err');
+    }
+  }
+
+  q('#btnDoSign').addEventListener('click', doSign);
+  q('#btnDoVerify').addEventListener('click', doVerify);
+  q('#signCompare').addEventListener('input', checkCompare);
+
+  q('#btnFormatSignJson').addEventListener('click', () => {
+    const s = q('#signText').value.trim();
+    if (!s) return;
+    try {
+      const obj = parseJsonStrict(s);
+      q('#signText').value = JSON.stringify(obj, null, 2);
+      setStatusEl(q('#signStatus'), '✓ 格式化成功', 'ok');
+    } catch (e) {
+      setStatusEl(q('#signStatus'), '✗ 格式化失败：' + (e.message || e), 'err');
+    }
+  });
+
+  q('#btnCopySign').addEventListener('click', () => {
+    if (!q('#signOutput').value) return setStatusEl(q('#signStatus'), '输出为空', 'err');
+    navigator.clipboard.writeText(q('#signOutput').value).then(() => setStatusEl(q('#signStatus'), '✓ 已复制到剪贴板', 'ok'));
+  });
+
+  q('#btnClearSignText').addEventListener('click', () => { q('#signText').value = ''; q('#signText').focus(); });
+  q('#btnClearSignPriv').addEventListener('click', () => { q('#signPriv').value = ''; q('#signPriv').focus(); });
+  q('#btnClearSignPub').addEventListener('click', () => { q('#signPub').value = ''; q('#signPub').focus(); });
+  q('#btnClearSignCompare').addEventListener('click', () => { q('#signCompare').value = ''; q('#signCompare').focus(); });
+}
+
+/* ============================================================
+ * 栏目三：加密/解密
+ * ============================================================ */
+function renderEncrypt() {
+  return `
+  <div class="card">
+    <h2><span class="num">1</span>加密/解密</h2>
+    <div class="toolbar">
+      <label class="inline" for="encAlgo">算法：
+        <select id="encAlgo">
+          <option value="pt_md5">PT MD5</option>
+          <option value="md5">MD5</option>
+        </select>
+      </label>
+      <button id="btnFormatJson" style="display:none">格式化</button>
+    </div>
+    <div class="field">
+      <div class="label-row">
+        <label id="encTextLabel">原文（JSON格式）</label>
+        <button class="secondary" id="btnClearEncText">清空</button>
+      </div>
+      <textarea id="encText" rows="6" placeholder="输入需要加密的原文..."></textarea>
+    </div>
+    <div class="field" style="margin-top: 14px;">
+      <div class="label-row">
+        <label id="encKeyLabel">密钥 (必填)</label>
+        <button class="secondary" id="btnClearEncKey">清空</button>
+      </div>
+      <input type="text" id="encKey" placeholder="输入密钥...">
+    </div>
+    <div class="actions">
+      <button id="btnEncrypt">加密</button>
+    </div>
+    <div class="status" id="encStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span>结果与比对</h2>
+    <div class="field" id="encMiddle1Wrap" style="display:none; margin-bottom: 14px;">
+      <label>中间值1（变换，并排序）</label>
+      <textarea id="encMiddle1" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" id="encMiddle2Wrap" style="display:none; margin-bottom: 14px;">
+      <label>中间值2（拼接key，并追加{}）</label>
+      <textarea id="encMiddle2" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field">
+      <div class="label-row">
+        <label>生成的密文</label>
+        <button class="secondary" id="btnCopyEnc">复制密文</button>
+      </div>
+      <textarea id="encOutput" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" style="margin-top: 14px;">
+      <div class="label-row">
+        <label>比对密文 (可留空，忽略大小写)</label>
+        <button class="secondary" id="btnClearEncCompare">清空</button>
+      </div>
+      <textarea id="encCompare" rows="2" placeholder="粘贴已有的密文进行比对..."></textarea>
+    </div>
+    <div class="status" id="encCompareStatus"></div>
+  </div>`;
+}
+
+function mountEncrypt(root) {
+  const q = sel => $(sel, root);
+  const algoEl = q('#encAlgo');
+  const btnFormatJson = q('#btnFormatJson');
+  const encTextLabel = q('#encTextLabel');
+  const encKeyLabel = q('#encKeyLabel');
+  const encMiddle1Wrap = q('#encMiddle1Wrap');
+  const encMiddle2Wrap = q('#encMiddle2Wrap');
+  const encMiddle1 = q('#encMiddle1');
+  const encMiddle2 = q('#encMiddle2');
+
+  function syncAlgoUI() {
+    const isPtMd5 = algoEl.value === 'pt_md5';
+    btnFormatJson.style.display = isPtMd5 ? '' : 'none';
+    encTextLabel.textContent = isPtMd5 ? '原文（JSON格式）' : '原文';
+    encKeyLabel.textContent = isPtMd5 ? '密钥 (必填)' : '密钥（可留空）';
+    
+    encMiddle1Wrap.style.display = isPtMd5 ? '' : 'none';
+    encMiddle2Wrap.style.display = isPtMd5 ? '' : 'none';
+    
+    q('#encStatus').className = 'status';
+    q('#encCompareStatus').className = 'status';
+    encMiddle1.value = '';
+    encMiddle2.value = '';
+    q('#encOutput').value = '';
+  }
+
+  algoEl.addEventListener('change', syncAlgoUI);
+  syncAlgoUI();
+
+  q('#btnClearEncText').addEventListener('click', () => { q('#encText').value = ''; q('#encText').focus(); });
+  q('#btnClearEncKey').addEventListener('click', () => { q('#encKey').value = ''; q('#encKey').focus(); });
+  q('#btnClearEncCompare').addEventListener('click', () => { q('#encCompare').value = ''; q('#encCompare').focus(); });
+
+  q('#btnCopyEnc').addEventListener('click', () => {
+    const val = q('#encOutput').value;
+    if (!val) return setStatusEl(q('#encStatus'), '密文为空', 'err');
+    navigator.clipboard.writeText(val).then(() => setStatusEl(q('#encStatus'), '✓ 已复制密文', 'ok'));
+  });
+
+  q('#btnFormatJson').addEventListener('click', () => {
+    const s = q('#encText').value.trim();
+    if (!s) return;
+    try {
+      const obj = parseJsonStrict(s);
+      q('#encText').value = JSON.stringify(obj, null, 2);
+      setStatusEl(q('#encStatus'), '✓ 格式化成功', 'ok');
+    } catch (e) {
+      setStatusEl(q('#encStatus'), '✗ 格式化失败：' + (e.message || e), 'err');
+    }
+  });
+
+  function checkCompare() {
+    const out = q('#encOutput').value.trim().toLowerCase();
+    const cmp = q('#encCompare').value.trim().toLowerCase();
+    const sEl = q('#encCompareStatus');
+    if (!cmp) { sEl.className = 'status'; return; }
+    if (out === cmp) setStatusEl(sEl, '✓ 密文比对一致', 'ok');
+    else setStatusEl(sEl, '✗ 密文比对不一致', 'err');
+  }
+
+  function buildPaytreeString(obj) {
+    if (obj === null || obj === undefined) return '';
+    if (typeof obj !== 'object') return String(obj);
+
+    if (Array.isArray(obj)) {
+      if (obj.length === 0) return '[]';
+      return '[' + obj.map(item => {
+        if (typeof item === 'object' && item !== null) {
+          if (Array.isArray(item)) return buildPaytreeString(item);
+          return '{' + buildObjectStr(item) + '}';
+        }
+        return String(item);
+      }).join(',') + ']';
+    }
+    return '{' + buildObjectStr(obj) + '}';
+  }
+
+  function buildObjectStr(obj) {
+    const keys = Object.keys(obj).sort((a, b) => {
+      const la = a.toLowerCase(), lb = b.toLowerCase();
+      if (la < lb) return -1;
+      if (la > lb) return 1;
+      return 0;
+    });
+
+    const pairs = [];
+    for (const k of keys) {
+      if (k === 'sign') continue;
+      const v = obj[k];
+      if (v === null) continue;
+      if (typeof v === 'object') {
+        if (Array.isArray(v)) {
+          pairs.push(k + '=' + buildPaytreeString(v));
+        } else {
+          if (Object.keys(v).length === 0) {
+            pairs.push(k + '={}');
+          } else {
+            pairs.push(k + '={' + buildObjectStr(v) + '}');
+          }
+        }
+      } else {
+        pairs.push(k + '=' + String(v));
+      }
+    }
+    return pairs.join('&');
+  }
+
+  q('#btnEncrypt').addEventListener('click', () => {
+    const statusEl = q('#encStatus');
+    statusEl.className = 'status';
+    const algo = algoEl.value;
+    const text = q('#encText').value;
+    const key = q('#encKey').value;
+
+    if (!text) return setStatusEl(statusEl, '请输入原文', 'err');
+
+    if (algo === 'md5') {
+      encMiddle1.value = '';
+      encMiddle2.value = '';
+      const fullText = text + key;
+      q('#encOutput').value = md5(fullText);
+      setStatusEl(statusEl, '✓ 加密成功', 'ok');
+      checkCompare();
+    } else if (algo === 'pt_md5') {
+      if (!key) return setStatusEl(statusEl, '请输入密钥', 'err');
+      try {
+        const obj = parseJsonStrict(text);
+        if (typeof obj !== 'object' || Array.isArray(obj) || obj === null) {
+          throw new Error('原文必须是标准的 JSON 对象 (以 { 开头)');
+        }
+        
+        if ('sign' in obj) {
+          q('#encCompare').value = typeof obj.sign === 'string' ? obj.sign : String(obj.sign);
+        }
+
+        let mid1 = buildObjectStr(obj);
+        encMiddle1.value = mid1;
+        
+        const mid2 = '{' + mid1 + '&key=' + key + '}';
+        encMiddle2.value = mid2;
+        
+        q('#encOutput').value = md5(mid2);
+        setStatusEl(statusEl, '✓ 加密成功', 'ok');
+        checkCompare();
+      } catch (e) {
+        encMiddle1.value = '';
+        encMiddle2.value = '';
+        q('#encOutput').value = '';
+        setStatusEl(statusEl, '✗ 加密失败：' + (e.message || e), 'err');
+      }
+    }
+  });
+
+  q('#encCompare').addEventListener('input', checkCompare);
+}
+
+/* ============================================================
+ * 栏目四：编码 / 解码
+ * ============================================================ */
+function renderCodec() {
+  return `
+  <div class="card">
+    <div class="toolbar">
+      <label class="inline" for="codecType">类型：
+        <select id="codecType">
+          <option value="url">URL</option>
+          <option value="base64">Base64</option>
+          <option value="unicode">Unicode</option>
+          <option value="ascii">ASCII</option>
+        </select>
+      </label>
+      <button id="btnEncode">编码</button>
+      <button id="btnDecode">解码</button>
+    </div>
+    <div class="row">
+      <div class="field"><label>输入</label><textarea id="codecIn" rows="10" spellcheck="false"></textarea></div>
+      <div class="field"><label>输出</label><textarea id="codecOut" rows="10" readonly spellcheck="false"></textarea></div>
+    </div>
+    <div class="actions">
+      <button class="secondary" id="btnCodecCopy">复制输出</button>
+      <button class="secondary" id="btnCodecClear">清空</button>
+      <button class="secondary" id="btnCodecSwap">交换</button>
+    </div>
+    <div class="status" id="codecStatus"></div>
+    <div class="hint" id="codecHint"></div>
+  </div>`;
+}
+
+function mountCodec(root) {
+  const q = sel => $(sel, root);
+  const inEl = q('#codecIn');
+  const outEl = q('#codecOut');
+  const typeEl = q('#codecType');
+  const statusEl = q('#codecStatus');
+  const hintEl = q('#codecHint');
+
+  function updateHint() {
+    const t = typeEl.value;
+    if (t === 'unicode') hintEl.textContent = 'Unicode 编码输出为 \\uXXXX 格式，例如：\\u4f60\\u597d。';
+    else if (t === 'ascii') hintEl.textContent = 'ASCII 编码输出为十进制字符编码（空格分隔），例如：228 189 160。';
+    else if (t === 'base64') hintEl.textContent = 'Base64 采用标准字符集，支持中文及 Unicode 字符。';
+    else hintEl.textContent = 'URL 编码使用 encodeURIComponent 标准，如空格会转为 %20。';
+  }
+  typeEl.addEventListener('change', updateHint);
+  updateHint();
+
+  function encodeUtf8(str) { return btoa(encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, (m, p1) => String.fromCharCode(parseInt(p1, 16)))); }
+  function decodeUtf8(str) { return decodeURIComponent(Array.prototype.map.call(atob(str), c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join('')); }
+
+  function action(mode) {
+    statusEl.className = 'status';
+    const text = inEl.value;
+    if (!text) return setStatusEl(statusEl, '请输入内容', 'err');
+    const type = typeEl.value;
+    try {
+      let res = '';
+      if (mode === 'encode') {
+        if (type === 'url') res = encodeURIComponent(text);
+        else if (type === 'base64') res = encodeUtf8(text);
+        else if (type === 'unicode') {
+          res = text.split('').map(c => {
+            const code = c.charCodeAt(0);
+            return code > 255 ? '\\u' + code.toString(16).padStart(4, '0') : c;
+          }).join('');
+        }
+        else if (type === 'ascii') {
+          res = text.split('').map(c => c.charCodeAt(0)).join(' ');
+        }
+      } else {
+        if (type === 'url') res = decodeURIComponent(text);
+        else if (type === 'base64') res = decodeUtf8(text.replace(/\s/g, ''));
+        else if (type === 'unicode') {
+          res = text.replace(/\\u([0-9a-fA-F]{4})/g, (m, p1) => String.fromCharCode(parseInt(p1, 16)));
+        }
+        else if (type === 'ascii') {
+          res = text.trim().split(/\s+/).map(n => String.fromCharCode(parseInt(n, 10))).join('');
+        }
+      }
+      outEl.value = res;
+      setStatusEl(statusEl, '✓ ' + (mode === 'encode' ? '编码' : '解码') + '成功', 'ok');
+    } catch (e) {
+      outEl.value = '';
+      setStatusEl(statusEl, '✗ 处理失败：' + (e.message || e), 'err');
+    }
+  }
+
+  q('#btnEncode').addEventListener('click', () => action('encode'));
+  q('#btnDecode').addEventListener('click', () => action('decode'));
+  
+  q('#btnCodecSwap').addEventListener('click', () => {
+    if (!outEl.value) return;
+    const temp = inEl.value;
+    inEl.value = outEl.value;
+    outEl.value = temp;
+    statusEl.className = 'status';
+  });
+
+  q('#btnCodecClear').addEventListener('click', () => { inEl.value = ''; outEl.value = ''; statusEl.className = 'status'; inEl.focus(); });
+  q('#btnCodecCopy').addEventListener('click', () => {
+    if (!outEl.value) return setStatusEl(statusEl, '输出为空', 'err');
+    navigator.clipboard.writeText(outEl.value).then(() => setStatusEl(statusEl, '✓ 已复制到剪贴板', 'ok'));
+  });
+}
+
+/* ============================================================
+ * 栏目五：格式化 / 压缩
+ * ============================================================ */
+function renderFormat() {
+  return `
+  <div class="card">
+    <div class="toolbar">
+      <label class="inline" for="fmtLang">语言：
+        <select id="fmtLang">
+          <option value="json">JSON</option>
+          <option value="html">HTML</option>
+          <option value="css">CSS</option>
+          <option value="javascript">JavaScript</option>
+          <option value="xml">XML</option>
+          <option value="sql">SQL</option>
+          <option value="java">Java</option>
+        </select>
+      </label>
+      <button id="btnSample">样例</button>
+      <button id="btnFmt">格式化</button>
+      <button id="btnMin">压缩</button>
+      <button id="btnSort" style="display:none">排序</button>
+      <button id="btnJsonEsc">转义</button>
+      <button id="btnJsonUnesc">去除转义</button>
+    </div>
+    <div class="row">
+      <div class="field"><label>输入</label><textarea id="fmtIn" rows="20" spellcheck="false" placeholder="在此粘贴内容…"></textarea></div>
+      <div class="field"><label>输出</label><textarea id="fmtOut" rows="20" readonly spellcheck="false"></textarea></div>
+    </div>
+    <div class="actions">
+      <button class="secondary" id="btnCopy">复制输出</button>
+      <button class="secondary" id="btnClear">清空</button>
+      <button class="secondary" id="btnFmtSwap">交换</button>
+    </div>
+    <div class="status" id="fmtStatus"></div>
+    <div class="err-box" id="fmtErr" hidden></div>
+    <div class="hint">HTML / CSS / JavaScript / XML 会做结构与语法校验并定位错误；SQL / Java 会做括号、引号配对检查。JavaScript 压缩会保留必要的换行以避免 ASI（自动分号插入）语义变化。JSON / XML 支持「排序」：JSON 按对象键名字母升序，XML 按子元素标签名升序。</div>
+  </div>`;
+}
+
+function mountFormat(root) {
+  const q = sel => $(sel, root);
+  const statusEl = q('#fmtStatus');
+  const errBox = q('#fmtErr');
+  const inEl = q('#fmtIn');
+  const outEl = q('#fmtOut');
+  const langEl = q('#fmtLang');
+  const sortBtn = q('#btnSort');
+  const btnJsonEsc = q('#btnJsonEsc');
+  const btnJsonUnesc = q('#btnJsonUnesc');
+
+  function escapeJson(str) {
+    return str.replace(/\\/g, '\\\\')
+              .replace(/"/g, '\\"')
+              .replace(/\n/g, '\\n')
+              .replace(/\r/g, '\\r')
+              .replace(/\t/g, '\\t')
+              .replace(/\f/g, '\\f')
+              .replace(/\x08/g, '\\b');
+  }
+  function unescapeJson(str) {
+    return str.replace(/\\"/g, '"')
+              .replace(/\\n/g, '\n')
+              .replace(/\\r/g, '\r')
+              .replace(/\\t/g, '\t')
+              .replace(/\\f/g, '\f')
+              .replace(/\\b/g, '\b')
+              .replace(/\\\\/g, '\\');
+  }
+
+  function syncToolbar() {
+    const lang = langEl.value;
+    const isXml = lang === 'xml';
+    const isJson = lang === 'json';
+    sortBtn.style.display = (isXml || isJson) ? '' : 'none';
+    btnJsonEsc.style.display = isJson ? '' : 'none';
+    btnJsonUnesc.style.display = isJson ? '' : 'none';
+  }
+  
+  langEl.addEventListener('change', () => {
+    syncToolbar();
+    statusEl.className = 'status';
+    errBox.hidden = true;
+  });
+  syncToolbar();
+
+  function run(mode) {
+    statusEl.className = 'status';
+    errBox.hidden = true;
+    const lang = langEl.value;
+    const text = inEl.value;
+    if (!text.trim()) {
+      return setStatusEl(statusEl, '请输入内容', 'err');
+    }
+    const mod = FORMATTERS[lang];
+    const start = performance.now();
+    try {
+      let result;
+      if (mode === 'sort') {
+        if (!mod.sort) throw new Error('当前语言不支持排序');
+        result = mod.sort(text);
+      } else if (mode === 'minify') {
+        result = mod.minify(text);
+      } else {
+        result = mod.format(text);
+      }
+      outEl.value = result;
+      const ms = (performance.now() - start).toFixed(0);
+      const label = mode === 'sort' ? '排序' : mode === 'minify' ? '压缩' : '格式化';
+      setStatusEl(statusEl, '✓ ' + label + '完成（' + ms + ' ms）', 'ok');
+    } catch (e) {
+      outEl.value = '';
+      if (e instanceof FormatError) {
+        setStatusEl(statusEl, '✗ 第 ' + e.line + ' 行，第 ' + e.column + ' 列：' + e.message, 'err');
+        renderErrorPanel(errBox, e, text);
+        inEl.focus();
+        try { inEl.setSelectionRange(e.index, Math.min(e.index + 1, text.length)); } catch (_) {}
+      } else {
+        setStatusEl(statusEl, '✗ 处理失败：' + (e.message || e), 'err');
+      }
+    }
+  }
+
+  q('#btnFmt').addEventListener('click', () => run('format'));
+  q('#btnMin').addEventListener('click', () => run('minify'));
+  q('#btnSort').addEventListener('click', () => run('sort'));
+  q('#btnSample').addEventListener('click', () => {
+    const lang = langEl.value;
+    const sample = SAMPLES[lang];
+    if (!sample) return setStatusEl(statusEl, '该语言暂无样例', 'err');
+    inEl.value = sample;
+    outEl.value = '';
+    statusEl.className = 'status';
+    errBox.hidden = true;
+    setStatusEl(statusEl, '✓ 已填入 ' + lang.toUpperCase() + ' 样例', 'ok');
+  });
+  btnJsonEsc.addEventListener('click', () => {
+    statusEl.className = 'status';
+    errBox.hidden = true;
+    if (!inEl.value) return setStatusEl(statusEl, '请输入内容', 'err');
+    outEl.value = escapeJson(inEl.value);
+    setStatusEl(statusEl, '✓ 转义完成', 'ok');
+  });
+  btnJsonUnesc.addEventListener('click', () => {
+    statusEl.className = 'status';
+    errBox.hidden = true;
+    if (!inEl.value) return setStatusEl(statusEl, '请输入内容', 'err');
+    outEl.value = unescapeJson(inEl.value);
+    setStatusEl(statusEl, '✓ 去除转义完成', 'ok');
+  });
+
+  q('#btnCopy').addEventListener('click', async () => {
+    if (!outEl.value) return setStatusEl(statusEl, '输出为空', 'err');
+    try {
+      await navigator.clipboard.writeText(outEl.value);
+      setStatusEl(statusEl, '✓ 已复制到剪贴板', 'ok');
+    } catch (_) {
+      outEl.select();
+      document.execCommand('copy');
+      setStatusEl(statusEl, '✓ 已复制到剪贴板', 'ok');
+    }
+  });
+  q('#btnClear').addEventListener('click', () => {
+    inEl.value = ''; outEl.value = '';
+    statusEl.className = 'status';
+    errBox.hidden = true;
+    inEl.focus();
+  });
+  q('#btnFmtSwap').addEventListener('click', () => {
+    if (!outEl.value) return;
+    const temp = inEl.value;
+    inEl.value = outEl.value;
+    outEl.value = temp;
+    statusEl.className = 'status';
+    errBox.hidden = true;
+  });
+}
+
+/* ============================================================
+ * 各语言样例
+ * ============================================================ */
+const SAMPLES = {
+  json: [
+    '{',
+    '  "name": "工具箱",',
+    '  "version": "1.0.0",',
+    '  "enabled": true,',
+    '  "count": 42,',
+    '  "ratio": 3.14,',
+    '  "empty": "",',
+    '  "nothing": null,',
+    '  "tags": ["alpha", "beta", "gamma"],',
+    '  "nested": {',
+    '    "level": 2,',
+    '    "list": [',
+    '      { "id": 1, "value": "第一项" },',
+    '      { "id": 2, "value": "" }',
+    '    ],',
+    '    "deeper": { "key": "value" }',
+    '  },',
+    '  "items": []',
+    '}'
+  ].join('\n'),
+
+  html: [
+    '<!DOCTYPE html>',
+    '<html lang="zh">',
+    '<head>',
+    '  <meta charset="UTF-8">',
+    '  <title>示例页面</title>',
+    '</head>',
+    '<body>',
+    '  <!-- 这是一段注释 -->',
+    '  <div class="box">',
+    '    <h1>标题</h1>',
+    '    <p>段落文本 <a href="#">链接</a></p>',
+    '    <ul>',
+    '      <li>第一项</li>',
+    '      <li>第二项</li>',
+    '    </ul>',
+    '  </div>',
+    '  <img src="a.png" alt="图片">',
+    '</body>',
+    '</html>'
+  ].join('\n'),
+
+  css: [
+    '/* 基础样式 */',
+    'body {',
+    '  margin: 0;',
+    '  font-family: system-ui, sans-serif;',
+    '  background: #f5f5f5;',
+    '}',
+    '',
+    '.box {',
+    '  padding: 16px 24px;',
+    '  border: 1px solid #ddd;',
+    '  border-radius: 8px;',
+    '}',
+    '',
+    '.box:hover {',
+    '  box-shadow: 0 2px 8px rgba(0, 0, 0, .12);',
+    '}',
+    '',
+    '@media (max-width: 600px) {',
+    '  .box { padding: 8px; }',
+    '}'
+  ].join('\n'),
+
+  javascript: [
+    '// 计算斐波那契数列',
+    'function fib(n) {',
+    '  const list = [0, 1];',
+    '  for (let i = 2; i < n; i++) {',
+    '    list.push(list[i - 1] + list[i - 2]);',
+    '  }',
+    '  return list;',
+    '}',
+    '',
+    "const data = { name: '工具箱', items: [1, 2, 3] };",
+    'data.items.forEach((v, i) => {',
+    '  if (v % 2 === 0) console.log(`偶数: ${v}`);',
+    "  else console.log('奇数: ' + v);",
+    '});',
+    '',
+    'const re = /^\\d+$/g;',
+    "console.log(fib(10).join(','), re.test('123'));"
+  ].join('\n'),
+
+  xml: [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<root>',
+    '  <name>工具箱</name>',
+    '  <items>',
+    '    <item id="2">第二项</item>',
+    '    <item id="1">第一项</item>',
+    '  </items>',
+    '  <note><![CDATA[原样保留 <b>内容</b>]]></note>',
+    '</root>'
+  ].join('\n'),
+
+  sql: [
+    'SELECT u.id, u.name, COUNT(o.id) AS order_count',
+    'FROM users u',
+    'LEFT JOIN orders o ON o.user_id = u.id',
+    "WHERE u.status = 'active'",
+    'GROUP BY u.id, u.name',
+    'ORDER BY order_count DESC',
+    'LIMIT 10;'
+  ].join('\n'),
+
+  java: [
+    'public class Demo {',
+    '    public static void main(String[] args) {',
+    '        List<String> list = new ArrayList<>();',
+    '        list.add("a");',
+    '        list.add("");',
+    '        for (String s : list) {',
+    '            if (s.isEmpty()) {',
+    '                System.out.println("empty");',
+    '            } else {',
+    '                System.out.println(s);',
+    '            }',
+    '        }',
+    '    }',
+    '}'
+  ].join('\n')
+};
+
+/* 各语言格式化 / 压缩实现 */
+const FORMATTERS = {
+  json:       { format: t => JSON.stringify(parseJsonStrict(t), null, 2), minify: t => JSON.stringify(parseJsonStrict(t)), sort: jsonSort },
+  html:       { format: htmlFormat,   minify: htmlMinify },
+  css:        { format: cssFormat,    minify: cssMinify },
+  javascript: { format: jsFormat,     minify: jsMinify },
+  xml:        { format: xmlFormat,    minify: xmlMinify, sort: xmlSort },
+  sql:        { format: sqlFormat,    minify: sqlMinify },
+  java:       { format: javaFormat,   minify: javaMinify }
+};
+
+function jsonSort(text) {
+  const obj = parseJsonStrict(text);
+  const sortValue = (v) => {
+    if (Array.isArray(v)) return v.map(sortValue);
+    if (v && typeof v === 'object') {
+      const out = {};
+      Object.keys(v).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).forEach(k => { out[k] = sortValue(v[k]); });
+      return out;
+    }
+    return v;
+  };
+  return JSON.stringify(sortValue(obj), null, 2);
+}
+
+function parseJsonStrict(text) {
+  let i = 0;
+  let level = 0;
+  const n = text.length;
+  const err = (msg, idx) => { throw new FormatError(msg, idx == null ? i : idx, text); };
+  const ws = () => { while (i < n && ' \t\n\r'.indexOf(text[i]) >= 0) i++; };
+  
+  function parseString() {
+    const start = i; i++;
+    while (i < n) {
+      const c = text[i];
+      if (c === '\\') {
+        i++; const e = text[i];
+        if (e === 'u') {
+          i++;
+          for (let k = 0; k < 4; k++) { if (!/[0-9a-fA-F]/.test(text[i] || '')) err('非法的 \\u 转义', i); i++; }
+        } else if (e !== undefined && '"\\/bfnrt'.indexOf(e) >= 0) { i++; }
+        else { err('非法的转义字符 "\\' + (e || '') + '"', i - 1); }
+      } else if (c === '"') { i++; return JSON.parse(text.slice(start, i)); }
+      else if (c === '\n' || c === '\r') { err('字符串中不能包含换行', start); }
+      else { i++; }
+    }
+    err('字符串未闭合，缺少结束的 "', start);
+  }
+  
+  function parseNumber() {
+    const start = i;
+    if (text[i] === '-') i++;
+    if (text[i] === '0') i++;
+    else if (text[i] >= '1' && text[i] <= '9') { while (i < n && text[i] >= '0' && text[i] <= '9') i++; }
+    else err('非法的数字', start);
+    if (text[i] === '.') {
+      i++; if (!(text[i] >= '0' && text[i] <= '9')) err('小数点后缺少数字', i);
+      while (i < n && text[i] >= '0' && text[i] <= '9') i++;
+    }
+    if (text[i] === 'e' || text[i] === 'E') {
+      i++; if (text[i] === '+' || text[i] === '-') i++;
+      if (!(text[i] >= '0' && text[i] <= '9')) err('指数部分缺少数字', i);
+      while (i < n && text[i] >= '0' && text[i] <= '9') i++;
+    }
+    return Number(text.slice(start, i));
+  }
+  
+  function parseObject() {
+    level++;
+    i++; const obj = {}; ws();
+    if (text[i] === '}') { i++; level--; return obj; }
+    while (true) {
+      ws();
+      if (text[i] !== '"') err('对象的键必须是用双引号包裹的字符串', i);
+      const key = parseString(); ws();
+      if (level === 1 && key === 'sign' && Object.prototype.hasOwnProperty.call(obj, 'sign')) {
+        err('最外层存在多个 sign 字段，无法确定唯一签名', i);
+      }
+      if (text[i] !== ':') err('键之后期望 ":"', i);
+      i++; obj[key] = parseValue(); ws();
+      if (text[i] === ',') { i++; continue; }
+      if (text[i] === '}') { i++; level--; return obj; }
+      err('期望 "," 或 "}"', i);
+    }
+  }
+  
+  function parseArray() {
+    level++;
+    i++; const arr = []; ws();
+    if (text[i] === ']') { i++; level--; return arr; }
+    while (true) {
+      arr.push(parseValue()); ws();
+      if (text[i] === ',') { i++; continue; }
+      if (text[i] === ']') { i++; level--; return arr; }
+      err('期望 "," 或 "]"', i);
+    }
+  }
+  
+  function parseValue() {
+    ws();
+    if (i >= n) err('意外的结束：期望一个值', i);
+    const c = text[i];
+    if (c === '{') return parseObject();
+    if (c === '[') return parseArray();
+    if (c === '"') return parseString();
+    if (c === '-' || (c >= '0' && c <= '9')) return parseNumber();
+    if (text.startsWith('true', i)) { i += 4; return true; }
+    if (text.startsWith('false', i)) { i += 5; return false; }
+    if (text.startsWith('null', i)) { i += 4; return null; }
+    err('意外的字符 "' + c + '"', i);
+  }
+  
+  const value = parseValue(); ws();
+  if (i < n) err('值之后存在多余内容', i);
+  return value;
+}
+
+const HTML_VOID = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
+const HTML_RAW = new Set(['script','style','textarea','title']);
+function tokenizeHtml(text) {
+  const tokens = []; let i = 0; const n = text.length;
+  while (i < n) {
+    if (text.startsWith('<!--', i)) {
+      const end = text.indexOf('-->', i + 4);
+      if (end < 0) throw new FormatError('HTML 注释未闭合，缺少 "-->"', i, text);
+      tokens.push({ t: 'comment', raw: text.slice(i, end + 3), start: i }); i = end + 3;
+    } else if (/^<!doctype/i.test(text.slice(i, i + 9))) {
+      const end = text.indexOf('>', i);
+      if (end < 0) throw new FormatError('DOCTYPE 未闭合', i, text);
+      tokens.push({ t: 'doctype', raw: text.slice(i, end + 1), start: i }); i = end + 1;
+    } else if (text[i] === '<') {
+      let j = i + 1; const closing = text[j] === '/'; if (closing) j++;
+      const nameStart = j; while (j < n && /[a-zA-Z0-9:_\-]/.test(text[j])) j++;
+      if (j === nameStart) throw new FormatError('无效的标签：缺少标签名', i, text);
+      const name = text.slice(nameStart, j); let quote = null;
+      while (j < n) {
+        const c = text[j];
+        if (quote) { if (c === quote) quote = null; }
+        else if (c === '"' || c === "'") quote = c;
+        else if (c === '>') break;
+        j++;
+      }
+      if (j >= n) throw new FormatError('标签 <' + name + '> 未闭合，缺少 ">"', i, text);
+      const raw = text.slice(i, j + 1);
+      const selfClosing = !closing && /\/\s*>$/.test(raw);
+      const lname = name.toLowerCase();
+      tokens.push({ t: closing ? 'close' : (selfClosing ? 'self' : 'open'), name: lname, raw, start: i });
+      i = j + 1;
+      if (!closing && !selfClosing && HTML_RAW.has(lname)) {
+        const re = new RegExp('</' + lname + '\\s*>', 'i');
+        const m = re.exec(text.slice(i));
+        if (!m) throw new FormatError('<' + lname + '> 缺少对应的结束标签', i, text);
+        if (m.index > 0) tokens.push({ t: 'rawtext', raw: text.slice(i, i + m.index), start: i });
+        i += m.index;
+      }
+    } else {
+      let j = text.indexOf('<', i); if (j < 0) j = n;
+      tokens.push({ t: 'text', raw: text.slice(i, j), start: i }); i = j;
+    }
+  }
+  return tokens;
+}
+function validateHtml(text) {
+  const tokens = tokenizeHtml(text); const stack = [];
+  for (const tk of tokens) {
+    if (tk.t === 'open') { if (!HTML_VOID.has(tk.name)) stack.push(tk); }
+    else if (tk.t === 'close') {
+      if (!stack.length) throw new FormatError('多余的结束标签 </' + tk.name + '>', tk.start, text);
+      const top = stack[stack.length - 1];
+      if (top.name !== tk.name) throw new FormatError('结束标签 </' + tk.name + '> 与开始标签 <' + top.name + '> 不匹配', tk.start, text);
+      stack.pop();
+    }
+  }
+  if (stack.length) {
+    const top = stack[stack.length - 1];
+    throw new FormatError('标签 <' + top.name + '> 未闭合', top.start, text);
+  }
+  return tokens;
+}
+function htmlFormat(text) {
+  const tokens = validateHtml(text); const out = []; let indent = 0;
+  const pad = () => '  '.repeat(indent);
+  for (let k = 0; k < tokens.length; k++) {
+    const tk = tokens[k];
+    if (tk.t === 'text') { const t = tk.raw.trim(); if (t) out.push(pad() + t); continue; }
+    if (tk.t === 'rawtext') { tk.raw.replace(/^\n+|\n+$/g, '').split('\n').forEach(l => out.push(pad() + l)); continue; }
+    if (tk.t === 'comment' || tk.t === 'doctype' || tk.t === 'self') { out.push(pad() + tk.raw.trim()); continue; }
+    if (tk.t === 'close') { indent = Math.max(0, indent - 1); out.push(pad() + tk.raw.trim()); continue; }
+    const isVoid = HTML_VOID.has(tk.name);
+    if (!isVoid && !HTML_RAW.has(tk.name)) {
+      const t1 = tokens[k + 1], t2 = tokens[k + 2];
+      if (t1 && t1.t === 'text' && t2 && t2.t === 'close' && t2.name === tk.name && t1.raw.trim()) {
+        out.push(pad() + tk.raw.trim() + t1.raw.trim() + t2.raw.trim()); k += 2; continue;
+      }
+    }
+    out.push(pad() + tk.raw.trim()); if (!isVoid) indent++;
+  }
+  return out.join('\n');
+}
+function htmlMinify(text) {
+  const tokens = validateHtml(text); let out = '';
+  for (const tk of tokens) {
+    if (tk.t === 'text') { const t = tk.raw.replace(/\s+/g, ' ').trim(); if (t) out += t; continue; }
+    if (tk.t === 'rawtext') { out += tk.raw; continue; }
+    if (tk.t === 'comment') continue;
+    out += tk.raw.trim();
+  }
+  return out;
+}
+
+function tokenizeCss(text) {
+  const tokens = []; let i = 0; const n = text.length;
+  while (i < n) {
+    const c = text[i];
+    if (c === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      if (end < 0) throw new FormatError('CSS 注释未闭合，缺少 "*/"', i, text);
+      tokens.push({ t: 'comment', raw: text.slice(i, end + 2), start: i }); i = end + 2;
+    } else if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < n) {
+        if (text[j] === '\\') { j += 2; continue; }
+        if (text[j] === c) break;
+        if (text[j] === '\n') throw new FormatError('CSS 字符串中不能包含换行', i, text);
+        j++;
+      }
+      if (j >= n) throw new FormatError('CSS 字符串未闭合', i, text);
+      tokens.push({ t: 'string', raw: text.slice(i, j + 1), start: i }); i = j + 1;
+    } else if (/^url\(/i.test(text.slice(i, i + 4))) {
+      let j = i + 4, depth = 1, q = null;
+      while (j < n && depth > 0) {
+        const ch = text[j];
+        if (q) { if (ch === q) q = null; }
+        else if (ch === '"' || ch === "'") q = ch;
+        else if (ch === '(') depth++;
+        else if (ch === ')') depth--;
+        j++;
+      }
+      if (depth > 0) throw new FormatError('CSS url() 未闭合', i, text);
+      tokens.push({ t: 'string', raw: text.slice(i, j), start: i }); i = j;
+    } else if ('{};:(),'.indexOf(c) >= 0) {
+      tokens.push({ t: 'punc', raw: c, start: i }); i++;
+    } else if (/\s/.test(c)) {
+      let j = i; while (j < n && /\s/.test(text[j])) j++;
+      tokens.push({ t: 'space', raw: text.slice(i, j), start: i }); i = j;
+    } else {
+      let j = i; while (j < n && !/[\s{};:(),"'\/]/.test(text[j])) j++;
+      if (j === i) j++;
+      tokens.push({ t: 'word', raw: text.slice(i, j), start: i }); i = j;
+    }
+  }
+  return tokens;
+}
+function cssFormat(text) {
+  const tokens = tokenizeCss(text); const out = []; let indent = 0; let paren = 0; let line = '';
+  const pad = () => '  '.repeat(indent);
+  const flush = () => { if (line.trim()) out.push(pad() + line.trimEnd()); line = ''; };
+  for (let k = 0; k < tokens.length; k++) {
+    const tk = tokens[k];
+    if (tk.t === 'space') { if (line && !/\s$/.test(line)) line += ' '; continue; }
+    if (tk.t === 'comment') { flush(); out.push(pad() + tk.raw); continue; }
+    if (tk.t !== 'punc') { line += tk.raw; continue; }
+    const r = tk.raw;
+    if (r === '{') { line = line.trimEnd(); out.push(pad() + (line ? line + ' {' : '{')); line = ''; indent++; }
+    else if (r === '}') {
+      flush(); indent = Math.max(0, indent - 1);
+      let next = null;
+      for (let m = k + 1; m < tokens.length; m++) { if (tokens[m].t !== 'space') { next = tokens[m]; break; } }
+      if (next && next.t === 'punc' && next.raw === ';') line = '}';
+      else out.push(pad() + '}');
+    } else if (r === ';') { line = line.trimEnd() + ';'; flush(); }
+    else if (r === ':') { line = line.trimEnd() + ': '; }
+    else if (r === ',') { line = line.trimEnd() + ', '; }
+    else if (r === '(') { paren++; line = line.trimEnd() + '('; }
+    else if (r === ')') { paren = Math.max(0, paren - 1); line = line.trimEnd() + ')'; }
+  }
+  flush();
+  if (indent !== 0) throw new FormatError('CSS 大括号不匹配', text.length, text);
+  if (paren !== 0) throw new FormatError('CSS 圆括号不匹配', text.length, text);
+  return out.join('\n');
+}
+function cssMinify(text) {
+  const tokens = tokenizeCss(text); let out = '';
+  for (const tk of tokens) {
+    if (tk.t === 'comment') continue;
+    if (tk.t === 'space') { out += ' '; continue; }
+    out += tk.raw;
+  }
+  out = out.replace(/\s*([{};:,>])\s*/g, '$1');
+  out = out.replace(/\s+/g, ' ').trim();
+  return out;
+}
+
+const JS_MULTI = ['>>>=','===','!==','**=','<<=','>>=','&&=','||=','??=','...','>>>','=>','==','!=','<=','>=','&&','||','??','?.','++','--','+=','-=','*=','/=','%=','&=','|=','^=','<<','>>','**'];
+function tokenizeJs(text) {
+  const tokens = []; let i = 0; const n = text.length; let prevSig = null;
+  const REGEX_PREV_WORDS = new Set(['return','typeof','instanceof','in','of','new','delete','void','throw','case','do','else','yield','await']);
+  while (i < n) {
+    const c = text[i];
+    if (/\s/.test(c)) {
+      let j = i; while (j < n && /\s/.test(text[j])) j++;
+      const raw = text.slice(i, j);
+      tokens.push({ t: 'space', raw, start: i, newline: raw.indexOf('\n') >= 0 }); i = j; continue;
+    }
+    if (c === '/' && text[i + 1] === '/') {
+      let j = i + 2; while (j < n && text[j] !== '\n') j++;
+      tokens.push({ t: 'lineComment', raw: text.slice(i, j), start: i }); i = j; continue;
+    }
+    if (c === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      if (end < 0) throw new FormatError('块注释未闭合，缺少 "*/"', i, text);
+      tokens.push({ t: 'blockComment', raw: text.slice(i, end + 2), start: i }); i = end + 2; continue;
+    }
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < n) {
+        if (text[j] === '\\') { j += 2; continue; }
+        if (text[j] === c) break;
+        if (text[j] === '\n') throw new FormatError('字符串未闭合', i, text);
+        j++;
+      }
+      if (j >= n) throw new FormatError('字符串未闭合', i, text);
+      tokens.push({ t: 'string', raw: text.slice(i, j + 1), start: i });
+      i = j + 1; prevSig = tokens[tokens.length - 1]; continue;
+    }
+    if (c === '`') {
+      let j = i + 1;
+      while (j < n) {
+        if (text[j] === '\\') { j += 2; continue; }
+        if (text[j] === '`') break;
+        j++;
+      }
+      if (j >= n) throw new FormatError('模板字符串未闭合', i, text);
+      tokens.push({ t: 'template', raw: text.slice(i, j + 1), start: i });
+      i = j + 1; prevSig = tokens[tokens.length - 1]; continue;
+    }
+    if (c === '/' && (prevSig === null || (prevSig.t === 'punc' && prevSig.raw !== ')' && prevSig.raw !== ']') || (prevSig.t === 'word' && REGEX_PREV_WORDS.has(prevSig.raw)))) {
+      let j = i + 1, inClass = false, ok = false;
+      while (j < n) {
+        const ch = text[j];
+        if (ch === '\\') { j += 2; continue; }
+        if (ch === '[') inClass = true;
+        else if (ch === ']') inClass = false;
+        else if (ch === '/' && !inClass) { ok = true; break; }
+        else if (ch === '\n') break;
+        j++;
+      }
+      if (ok) {
+        j++; while (j < n && /[a-z]/i.test(text[j])) j++;
+        tokens.push({ t: 'regex', raw: text.slice(i, j), start: i });
+        i = j; prevSig = tokens[tokens.length - 1]; continue;
+      }
+    }
+    if (/[A-Za-z_$]/.test(c)) {
+      let j = i; while (j < n && /[\w$]/.test(text[j])) j++;
+      tokens.push({ t: 'word', raw: text.slice(i, j), start: i });
+      i = j; prevSig = tokens[tokens.length - 1]; continue;
+    }
+    if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(text[i + 1] || ''))) {
+      let j = i; while (j < n && /[\w.]/.test(text[j])) j++;
+      tokens.push({ t: 'number', raw: text.slice(i, j), start: i });
+      i = j; prevSig = tokens[tokens.length - 1]; continue;
+    }
+    let matched = null;
+    for (const p of JS_MULTI) { if (text.startsWith(p, i)) { matched = p; break; } }
+    if (matched) {
+      tokens.push({ t: 'punc', raw: matched, start: i });
+      i += matched.length; prevSig = tokens[tokens.length - 1]; continue;
+    }
+    tokens.push({ t: 'punc', raw: c, start: i });
+    i++; prevSig = tokens[tokens.length - 1];
+  }
+  return tokens;
+}
+function jsSyntaxCheck(text) {
+  if (/^\s*(import|export)\b/m.test(text)) return;
+  try { new Function(text); }
+  catch (e) { if (e instanceof SyntaxError) throw new FormatError('JavaScript 语法错误：' + e.message, 0, text); throw e; }
+}
+function appendJs(line, raw) {
+  if (!line) return raw;
+  const last = line[line.length - 1];
+  if (last === ' ') return line + raw;
+  if (/[\w$]/.test(last) && /[\w$]/.test(raw[0])) return line + ' ' + raw;
+  if ((last === '}' || last === ')' || last === ']') && /[\w$]/.test(raw[0])) return line + ' ' + raw;
+  return line + raw;
+}
+function formatJsLike(tokens, text) {
+  checkBrackets(tokens, text, { open: '{([', close: '})]', map: { '}': '{', ')': '(', ']': '[' } });
+  const out = []; let indent = 0; let line = ''; let paren = 0;
+  const pad = () => '  '.repeat(indent);
+  const flush = () => { if (line.trim()) out.push(pad() + line.trimEnd()); line = ''; };
+  for (let k = 0; k < tokens.length; k++) {
+    const tk = tokens[k];
+    if (tk.t === 'space') continue;
+    if (tk.t === 'lineComment') { if (line) { line += ' ' + tk.raw; flush(); } else out.push(pad() + tk.raw); continue; }
+    if (tk.t === 'blockComment') { if (line) { line += ' ' + tk.raw; } else { flush(); out.push(pad() + tk.raw); } continue; }
+    if (tk.t !== 'punc') {
+      if (tk.t === 'word' && ['in', 'of', 'instanceof'].indexOf(tk.raw) >= 0) line = line.trimEnd() + ' ' + tk.raw + ' ';
+      else line = appendJs(line, tk.raw);
+      continue;
+    }
+    const r = tk.raw;
+    if (r === '{') { line = line.trimEnd(); out.push(pad() + (line ? line + ' {' : '{')); line = ''; indent++; }
+    else if (r === '}') {
+      flush(); indent = Math.max(0, indent - 1);
+      let next = null;
+      for (let m = k + 1; m < tokens.length; m++) { if (tokens[m].t !== 'space') { next = tokens[m]; break; } }
+      const inline = next && next.t === 'punc' && [')', ']', ';', ',', '}'].indexOf(next.raw) >= 0;
+      const inlineWord = next && next.t === 'word' && ['else', 'catch', 'finally'].indexOf(next.raw) >= 0;
+      if (inline || inlineWord) line = '}';
+      else out.push(pad() + '}');
+    } else if (r === ';') { line = line.trimEnd() + ';'; if (paren === 0) flush(); else line += ' '; }
+    else if (r === ',') { line = line.trimEnd() + ', '; }
+    else if (r === '(' || r === '[') { paren++; line = appendJs(line, r); }
+    else if (r === ')' || r === ']') { paren = Math.max(0, paren - 1); line = line.trimEnd() + r; }
+    else if (r === '.' || r === '?.') { line = line.trimEnd() + r; }
+    else if (r === '...') { line = appendJs(line, r); }
+    else if (['++', '--', '!', '~'].indexOf(r) >= 0) { line = line.trimEnd() + r; }
+    else { line = line.trimEnd() + ' ' + r + ' '; }
+  }
+  flush();
+  return out.join('\n');
+}
+function minifyJsLike(tokens, text) {
+  checkBrackets(tokens, text, { open: '{([', close: '})]', map: { '}': '{', ')': '(', ']': '[' } });
+  let out = ''; let prev = null; let pendingNewline = false;
+  const ASI_PREV = ['return', 'throw', 'break', 'continue', 'yield', 'await'];
+  for (const tk of tokens) {
+    if (tk.t === 'space') { if (tk.newline) pendingNewline = true; continue; }
+    if (tk.t === 'lineComment') { pendingNewline = true; continue; }
+    if (tk.t === 'blockComment') { if (tk.raw.indexOf('\n') >= 0) pendingNewline = true; continue; }
+    if (prev) {
+      let needNL = false;
+      if (pendingNewline) {
+        if (prev.t === 'word' && ASI_PREV.indexOf(prev.raw) >= 0) needNL = true;
+        else if (prev.t === 'punc' && (prev.raw === '++' || prev.raw === '--')) needNL = true;
+        else if (tk.t === 'punc' && ['(', '[', '+', '-', '/', '`'].indexOf(tk.raw) >= 0 &&
+                 (prev.t === 'word' || prev.t === 'number' || (prev.t === 'punc' && [')', ']', '}'].indexOf(prev.raw) >= 0))) needNL = true;
+      }
+      if (needNL) out += '\n';
+      else {
+        const a = prev.raw[prev.raw.length - 1];
+        const b = tk.raw[0];
+        if ((/[\w$]/.test(a) && /[\w$]/.test(b)) || (prev.t === 'word' && tk.t === 'regex') || (prev.t === 'regex' && /[\w$]/.test(b))) out += ' ';
+      }
+    }
+    out += tk.raw; prev = tk; pendingNewline = false;
+  }
+  return out;
+}
+function jsFormat(text) {
+  const tokens = tokenizeJs(text);
+  jsSyntaxCheck(text);
+  return formatJsLike(tokens, text);
+}
+function jsMinify(text) {
+  const tokens = tokenizeJs(text);
+  jsSyntaxCheck(text);
+  return minifyJsLike(tokens, text);
+}
+function javaFormat(text) { return formatJsLike(tokenizeJs(text), text); }
+function javaMinify(text) { return minifyJsLike(tokenizeJs(text), text); }
+
+function tokenizeXml(text) {
+  const tokens = []; let i = 0; const n = text.length;
+  while (i < n) {
+    if (text[i] === '<') {
+      if (text.startsWith('<!--', i)) {
+        const end = text.indexOf('-->', i + 4);
+        if (end < 0) throw new FormatError('XML 注释未闭合', i, text);
+        tokens.push({ t: 'comment', raw: text.slice(i, end + 3), start: i }); i = end + 3;
+      } else if (text.startsWith('<![CDATA[', i)) {
+        const end = text.indexOf(']]>', i + 9);
+        if (end < 0) throw new FormatError('CDATA 未闭合', i, text);
+        tokens.push({ t: 'cdata', raw: text.slice(i, end + 3), start: i }); i = end + 3;
+      } else if (text.startsWith('<?', i)) {
+        const end = text.indexOf('?>', i + 2);
+        if (end < 0) throw new FormatError('处理指令未闭合', i, text);
+        tokens.push({ t: 'pi', raw: text.slice(i, end + 2), start: i }); i = end + 2;
+      } else if (/^<!doctype/i.test(text.slice(i, i + 9))) {
+        const end = text.indexOf('>', i);
+        if (end < 0) throw new FormatError('DOCTYPE 未闭合', i, text);
+        tokens.push({ t: 'doctype', raw: text.slice(i, end + 1), start: i }); i = end + 1;
+      } else {
+        let j = i + 1; const closing = text[j] === '/'; if (closing) j++;
+        const nameStart = j; while (j < n && /[^\s/>]/.test(text[j])) j++;
+        if (j === nameStart) throw new FormatError('无效的标签', i, text);
+        const name = text.slice(nameStart, j); let q = null;
+        while (j < n) {
+          const c = text[j];
+          if (q) { if (c === q) q = null; }
+          else if (c === '"' || c === "'") q = c;
+          else if (c === '>') break;
+          j++;
+        }
+        if (j >= n) throw new FormatError('标签 <' + name + '> 未闭合', i, text);
+        const raw = text.slice(i, j + 1);
+        const selfClosing = !closing && /\/\s*>$/.test(raw);
+        tokens.push({ t: closing ? 'close' : (selfClosing ? 'self' : 'open'), name, raw, start: i });
+        i = j + 1;
+      }
+    } else {
+      let j = text.indexOf('<', i); if (j < 0) j = n;
+      tokens.push({ t: 'text', raw: text.slice(i, j), start: i }); i = j;
+    }
+  }
+  return tokens;
+}
+function validateXml(text) {
+  const tokens = tokenizeXml(text); const stack = [];
+  for (const tk of tokens) {
+    if (tk.t === 'open') stack.push(tk);
+    else if (tk.t === 'close') {
+      if (!stack.length) throw new FormatError('多余的结束标签 </' + tk.name + '>', tk.start, text);
+      const top = stack[stack.length - 1];
+      if (top.name !== tk.name) throw new FormatError('结束标签 </' + tk.name + '> 与 <' + top.name + '> 不匹配', tk.start, text);
+      stack.pop();
+    }
+  }
+  if (stack.length) {
+    const top = stack[stack.length - 1];
+    throw new FormatError('标签 <' + top.name + '> 未闭合', top.start, text);
+  }
+  return tokens;
+}
+function xmlFormat(text) {
+  const tokens = validateXml(text); const out = []; let indent = 0;
+  const pad = () => '  '.repeat(indent);
+  for (let k = 0; k < tokens.length; k++) {
+    const tk = tokens[k];
+    if (tk.t === 'text') { const t = tk.raw.trim(); if (t) out.push(pad() + t); continue; }
+    if (tk.t === 'comment' || tk.t === 'cdata' || tk.t === 'pi' || tk.t === 'doctype' || tk.t === 'self') { out.push(pad() + tk.raw.trim()); continue; }
+    if (tk.t === 'close') { indent = Math.max(0, indent - 1); out.push(pad() + tk.raw.trim()); continue; }
+    const t1 = tokens[k + 1], t2 = tokens[k + 2];
+    if (t1 && t1.t === 'text' && t2 && t2.t === 'close' && t2.name === tk.name && t1.raw.trim()) {
+      out.push(pad() + tk.raw.trim() + t1.raw.trim() + t2.raw.trim()); k += 2; continue;
+    }
+    out.push(pad() + tk.raw.trim()); indent++;
+  }
+  return out.join('\n');
+}
+function xmlMinify(text) {
+  const tokens = validateXml(text); let out = '';
+  for (const tk of tokens) {
+    if (tk.t === 'text') { const t = tk.raw.replace(/\s+/g, ' ').trim(); if (t) out += t; continue; }
+    if (tk.t === 'comment') continue;
+    out += tk.raw.trim();
+  }
+  return out;
+}
+function xmlSort(text) {
+  validateXml(text);
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(text, 'application/xml');
+  const pe = doc.getElementsByTagName('parsererror');
+  if (pe.length) throw new FormatError('XML 解析失败，无法排序', 0, text);
+
+  const sortNode = (node) => {
+    const children = Array.prototype.slice.call(node.children || []);
+    if (!children.length) return;
+    const sorted = children.slice().sort((a, b) => {
+      const an = a.tagName.toLowerCase(), bn = b.tagName.toLowerCase();
+      return an < bn ? -1 : an > bn ? 1 : 0;
+    });
+    sorted.forEach(c => node.appendChild(c));
+    sorted.forEach(c => sortNode(c));
+  };
+  sortNode(doc.documentElement);
+  const serialized = new XMLSerializer().serializeToString(doc);
+  return xmlFormat(serialized);
+}
+
+/* ---------- SQL ---------- */
+function tokenizeSql(text) {
+  const tokens = []; let i = 0; const n = text.length;
+  while (i < n) {
+    const c = text[i];
+    if (/\s/.test(c)) {
+      let j = i; while (j < n && /\s/.test(text[j])) j++;
+      tokens.push({ t: 'space', raw: text.slice(i, j), start: i }); i = j; continue;
+    }
+    if (c === '-' && text[i + 1] === '-') {
+      let j = i + 2; while (j < n && text[j] !== '\n') j++;
+      tokens.push({ t: 'comment', raw: text.slice(i, j), start: i }); i = j; continue;
+    }
+    if (c === '/' && text[i + 1] === '*') {
+      const end = text.indexOf('*/', i + 2);
+      if (end < 0) throw new FormatError('SQL 注释未闭合，缺少 "*/"', i, text);
+      tokens.push({ t: 'comment', raw: text.slice(i, end + 2), start: i }); i = end + 2; continue;
+    }
+    if (c === "'" || c === '"' || c === '`') {
+      let j = i + 1;
+      while (j < n) {
+        if (text[j] === '\\') { j += 2; continue; }
+        if (text[j] === c) {
+          if (text[j + 1] === c) { j += 2; continue; }
+          break;
+        }
+        j++;
+      }
+      if (j >= n) throw new FormatError('SQL 字符串/标识符未闭合', i, text);
+      tokens.push({ t: 'string', raw: text.slice(i, j + 1), start: i }); i = j + 1; continue;
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      let j = i; while (j < n && /[A-Za-z0-9_$]/.test(text[j])) j++;
+      tokens.push({ t: 'word', raw: text.slice(i, j), start: i }); i = j; continue;
+    }
+    if (/[0-9]/.test(c)) {
+      let j = i; while (j < n && /[0-9.]/.test(text[j])) j++;
+      tokens.push({ t: 'number', raw: text.slice(i, j), start: i }); i = j; continue;
+    }
+    tokens.push({ t: 'punc', raw: c, start: i }); i++;
+  }
+  return tokens;
+}
+function sqlFormat(text) {
+  const tokens = tokenizeSql(text);
+  checkBrackets(tokens, text, { open: '(', close: ')', map: { ')': '(' } });
+  const sig = tokens.filter(t => t.t !== 'space');
+  const MAJOR = ['SELECT','FROM','WHERE','GROUP BY','ORDER BY','HAVING','LIMIT','UNION ALL','UNION','INSERT INTO','VALUES','UPDATE','SET','DELETE FROM'];
+  const JOINS = ['LEFT OUTER JOIN','RIGHT OUTER JOIN','FULL OUTER JOIN','LEFT JOIN','RIGHT JOIN','INNER JOIN','OUTER JOIN','JOIN'];
+  const UPPER = new Set(['select','from','where','and','or','order','by','group','having','limit','join','left','right','inner','outer','full','on','as','in','not','null','is','like','between','case','when','then','else','end','desc','asc','union','all','insert','into','values','update','set','delete','create','table','alter','drop','distinct','offset','exists']);
+
+  const items = [];
+  let i = 0;
+  while (i < sig.length) {
+    const tk = sig[i];
+    if (tk.t === 'word') {
+      let matched = null, len = 0;
+      for (let k = Math.min(3, sig.length - i); k >= 1; k--) {
+        let ok = true; const words = [];
+        for (let m = 0; m < k; m++) {
+          if (sig[i + m].t !== 'word') { ok = false; break; }
+          words.push(sig[i + m].raw.toUpperCase());
+        }
+        if (!ok) continue;
+        const phrase = words.join(' ');
+        if (MAJOR.indexOf(phrase) >= 0) { matched = { type: 'major', text: phrase }; len = k; break; }
+        if (JOINS.indexOf(phrase) >= 0) { matched = { type: 'join', text: phrase }; len = k; break; }
+      }
+      if (matched) { items.push(matched); i += len; continue; }
+      const up = tk.raw.toUpperCase();
+      items.push({ type: 'word', text: UPPER.has(up.toLowerCase()) ? up : tk.raw });
+      i++; continue;
+    }
+    if (tk.t === 'string' || tk.t === 'number') { items.push({ type: tk.t, text: tk.raw }); i++; continue; }
+    if (tk.t === 'comment') { items.push({ type: 'comment', text: tk.raw }); i++; continue; }
+    items.push({ type: 'punc', text: tk.raw }); i++;
+  }
+
+  const out = [];
+  let line = '';
+  const flush = () => { if (line.trim()) out.push(line.trim()); line = ''; };
+  for (const it of items) {
+    if (it.type === 'major' || it.type === 'join' || it.type === 'comment') {
+      flush();
+      line = it.text;
+      continue;
+    }
+    if (it.type === 'punc') {
+      const r = it.text;
+      if (r === '(') line = line ? line.replace(/\s+$/, '') + ' (' : '(';
+      else if (r === ')') line = line.replace(/\s+$/, '') + ')';
+      else if (r === ',') line = line.replace(/\s+$/, '') + ', ';
+      else if (r === ';') { line = line.replace(/\s+$/, '') + ';'; flush(); }
+      else if (r === '.') line = line.replace(/\s+$/, '') + '.';
+      else if (r === '*') line = line ? line + ' *' : '*';
+      else line = line + ' ' + r + ' ';
+      continue;
+    }
+    if (!line) line = it.text;
+    else {
+      const last = line[line.length - 1];
+      if (last === ' ' || last === '(' || last === '.') line += it.text;
+      else line += ' ' + it.text;
+    }
+  }
+  flush();
+  return out.join('\n');
+}
+function sqlMinify(text) {
+  const tokens = tokenizeSql(text);
+  checkBrackets(tokens, text, { open: '(', close: ')', map: { ')': '(' } });
+  const sig = tokens.filter(t => t.t !== 'space' && t.t !== 'comment');
+  let out = '';
+  for (let i = 0; i < sig.length; i++) {
+    const tk = sig[i];
+    if (i > 0) {
+      const prev = sig[i - 1];
+      const a = prev.raw[prev.raw.length - 1];
+      const b = tk.raw[0];
+      if (!/[(),;.]/.test(a) && !/[(),;.]/.test(b)) out += ' ';
+    }
+    out += tk.raw;
+  }
+  return out;
+}
+
+/* ============================================================
+ * 栏目六：时间戳转换（用户最初要求的版本）
+ * ============================================================ */
+const TIMEZONES = [
+  { value: '8', label: 'UTC+08:00 北京' },
+  { value: '0', label: 'UTC+00:00 伦敦' },
+  { value: '9', label: 'UTC+09:00 东京' },
+  { value: '-5', label: 'UTC-05:00 纽约' },
+  { value: '-8', label: 'UTC-08:00 洛杉矶' },
+  { value: '5.5', label: 'UTC+05:30 印度' },
+  { value: '1', label: 'UTC+01:00 巴黎' },
+  { value: '-3', label: 'UTC-03:00 圣保罗' },
+];
+
+const DATE_FORMATS = [
+  { id: 'timestamp_s', name: 'Unix 时间戳（秒）', selfTz: true },
+  { id: 'timestamp_ms', name: 'Unix 时间戳（毫秒）', selfTz: true },
+  { id: 'yyyyMMdd', name: 'yyyyMMdd', selfTz: false },
+  { id: 'yyyyMMddHH', name: 'yyyyMMddHH', selfTz: false },
+  { id: 'yyyyMMddHHmmss', name: 'yyyyMMddHHmmss', selfTz: false },
+  { id: 'yyyyMMddHHmmssSSS', name: 'yyyyMMddHHmmssSSS', selfTz: false },
+  { id: 'yyyyMMddHHmmssZ', name: 'yyyyMMddHHmmssZ', selfTz: true },
+  { id: 'yyyy-MM-dd HH:mm:ss', name: 'yyyy-MM-dd HH:mm:ss', selfTz: false },
+  { id: 'yyyy-MM-dd HH:mm:ss SSS', name: 'yyyy-MM-dd HH:mm:ss SSS', selfTz: false },
+  { id: 'yyyy-MM-dd HH:mm:ss.SSS', name: 'yyyy-MM-dd HH:mm:ss.SSS', selfTz: false },
+  { id: 'yyyy/MM/dd HH:mm', name: 'yyyy/MM/dd HH:mm', selfTz: false },
+  { id: 'yyyy/MM/dd HH:mm:ss.SSS', name: 'yyyy/MM/dd HH:mm:ss.SSS', selfTz: false },
+  { id: 'yyyy-MM-ddTHH:mm:ss.SSS', name: 'yyyy-MM-dd\'T\'HH:mm:ss.SSS', selfTz: false },
+  { id: 'yyyy-MM-ddTHH:mm:ssXXX', name: 'yyyy-MM-dd\'T\'HH:mm:ssXXX', selfTz: true },
+  { id: 'yyyy-MM-ddTHH:mm:ss.SSSXXX', name: 'yyyy-MM-dd\'T\'HH:mm:ss.SSSXXX', selfTz: true },
+  { id: 'yyyy-MM-ddTHH:mm:ssz', name: 'yyyy-MM-dd\'T\'HH:mm:ssz', selfTz: true },
+  { id: 'yyyy-MM-ddTHH:mm:ss', name: 'yyyy-MM-dd\'T\'HH:mm:ss', selfTz: false },
+  { id: 'yyyy-MM-dd', name: 'yyyy-MM-dd', selfTz: false },
+  { id: 'HH:mm:ss', name: 'HH:mm:ss', selfTz: false },
+  { id: 'rfc2822', name: 'RFC 2822', selfTz: true },
+  { id: 'cn_datetime', name: 'yyyy年MM月dd日 HH:mm:ss', selfTz: false }
+];
+
+function pad(n, width = 2) { return String(n).padStart(width, '0'); }
+
+function getTzAbbr(tzOffset) {
+  const map = { '8': 'CST', '9': 'JST', '0': 'UTC', '-5': 'EST', '-8': 'PST' };
+  return map[String(tzOffset)] || 'GMT' + (tzOffset >= 0 ? '+' : '') + tzOffset;
+}
+
+function formatDate(date, formatId, tzOffset) {
+  const d = new Date(date.getTime() + tzOffset * 3600 * 1000);
+  const yyyy = d.getUTCFullYear();
+  const MM = pad(d.getUTCMonth() + 1);
+  const dd = pad(d.getUTCDate());
+  const HH = pad(d.getUTCHours());
+  const mm = pad(d.getUTCMinutes());
+  const ss = pad(d.getUTCSeconds());
+  const SSS = pad(d.getUTCMilliseconds(), 3);
+  
+  const tzSign = tzOffset >= 0 ? '+' : '-';
+  const absTz = Math.abs(tzOffset);
+  const tzH = pad(Math.floor(absTz));
+  const tzM = pad(Math.round((absTz - Math.floor(absTz)) * 60));
+  const tzStr = tzSign + tzH + ':' + tzM;
+  const tzStrNoColon = tzSign + tzH + tzM;
+
+  switch(formatId) {
+    case 'timestamp_s': return String(Math.floor(date.getTime() / 1000));
+    case 'timestamp_ms': return String(date.getTime());
+    case 'yyyyMMdd': return `${yyyy}${MM}${dd}`;
+    case 'yyyyMMddHH': return `${yyyy}${MM}${dd}${HH}`;
+    case 'yyyyMMddHHmmss': return `${yyyy}${MM}${dd}${HH}${mm}${ss}`;
+    case 'yyyyMMddHHmmssSSS': return `${yyyy}${MM}${dd}${HH}${mm}${ss}${SSS}`;
+    case 'yyyyMMddHHmmssZ': return `${yyyy}${MM}${dd}${HH}${mm}${ss}${tzStrNoColon}`;
+    case 'yyyy-MM-dd HH:mm:ss': return `${yyyy}-${MM}-${dd} ${HH}:${mm}:${ss}`;
+    case 'yyyy-MM-dd HH:mm:ss SSS': return `${yyyy}-${MM}-${dd} ${HH}:${mm}:${ss} ${SSS}`;
+    case 'yyyy-MM-dd HH:mm:ss.SSS': return `${yyyy}-${MM}-${dd} ${HH}:${mm}:${ss}.${SSS}`;
+    case 'yyyy/MM/dd HH:mm': return `${yyyy}/${MM}/${dd} ${HH}:${mm}`;
+    case 'yyyy/MM/dd HH:mm:ss.SSS': return `${yyyy}/${MM}/${dd} ${HH}:${mm}:${ss}.${SSS}`;
+    case 'yyyy-MM-ddTHH:mm:ss': return `${yyyy}-${MM}-${dd}T${HH}:${mm}:${ss}`;
+    case 'yyyy-MM-ddTHH:mm:ss.SSS': return `${yyyy}-${MM}-${dd}T${HH}:${mm}:${ss}.${SSS}`;
+    case 'yyyy-MM-ddTHH:mm:ssXXX': return `${yyyy}-${MM}-${dd}T${HH}:${mm}:${ss}${tzStr}`;
+    case 'yyyy-MM-ddTHH:mm:ss.SSSXXX': return `${yyyy}-${MM}-${dd}T${HH}:${mm}:${ss}.${SSS}${tzStr}`;
+    case 'yyyy-MM-ddTHH:mm:ssz': return `${yyyy}-${MM}-${dd}T${HH}:${mm}:${ss}${getTzAbbr(tzOffset)}`;
+    case 'yyyy-MM-dd': return `${yyyy}-${MM}-${dd}`;
+    case 'HH:mm:ss': return `${HH}:${mm}:${ss}`;
+    case 'rfc2822': {
+       const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+       const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+       return `${days[d.getUTCDay()]}, ${dd} ${months[d.getUTCMonth()]} ${yyyy} ${HH}:${mm}:${ss} ${tzStrNoColon}`;
+    }
+    case 'cn_datetime': return `${yyyy}年${MM}月${dd}日 ${HH}:${mm}:${ss}`;
+    default: return '';
+  }
+}
+
+function parseInput(str, defaultTzOffset) {
+  str = str.trim();
+  if (!str) throw new Error('内容为空');
+
+  // 1. 纯数字
+  if (/^\d+$/.test(str)) {
+    if (str.length === 10) {
+      if (str.startsWith('20') && parseInt(str.slice(0,4)) <= 2100) {
+        const yyyy = parseInt(str.slice(0,4), 10);
+        const MM = parseInt(str.slice(4,6), 10);
+        const dd = parseInt(str.slice(6,8), 10);
+        const HH = parseInt(str.slice(8,10), 10);
+        const d = new Date(Date.UTC(yyyy, MM-1, dd, HH));
+        if (d.getUTCFullYear() === yyyy && d.getUTCMonth() === MM-1 && d.getUTCDate() === dd && d.getUTCHours() === HH) {
+          return { date: new Date(d.getTime() - defaultTzOffset * 3600 * 1000), formatName: 'yyyyMMddHH', selfTz: false };
+        }
+      }
+      return { date: new Date(parseInt(str, 10) * 1000), formatName: 'Unix 时间戳（秒）', selfTz: true };
+    }
+    if (str.length === 13) {
+      return { date: new Date(parseInt(str, 10)), formatName: 'Unix 时间戳（毫秒）', selfTz: true };
+    }
+    
+    let yyyy, MM, dd, HH = 0, mm = 0, ss = 0, SSS = 0;
+    if (str.length === 8) {
+      yyyy = parseInt(str.slice(0,4), 10); MM = parseInt(str.slice(4,6), 10); dd = parseInt(str.slice(6,8), 10);
+      const d = new Date(Date.UTC(yyyy, MM-1, dd));
+      if (d.getUTCFullYear() !== yyyy || d.getUTCMonth() !== MM-1 || d.getUTCDate() !== dd) throw new Error('无效日期');
+      return { date: new Date(d.getTime() - defaultTzOffset * 3600 * 1000), formatName: 'yyyyMMdd', selfTz: false };
+    }
+    if (str.length === 14) {
+      yyyy = parseInt(str.slice(0,4), 10); MM = parseInt(str.slice(4,6), 10); dd = parseInt(str.slice(6,8), 10); HH = parseInt(str.slice(8,10), 10); mm = parseInt(str.slice(10,12), 10); ss = parseInt(str.slice(12,14), 10);
+      const d = new Date(Date.UTC(yyyy, MM-1, dd, HH, mm, ss));
+      if (d.getUTCFullYear() !== yyyy || d.getUTCMonth() !== MM-1 || d.getUTCDate() !== dd) throw new Error('无效日期');
+      return { date: new Date(d.getTime() - defaultTzOffset * 3600 * 1000), formatName: 'yyyyMMddHHmmss', selfTz: false };
+    }
+    if (str.length === 17) {
+      yyyy = parseInt(str.slice(0,4), 10); MM = parseInt(str.slice(4,6), 10); dd = parseInt(str.slice(6,8), 10); HH = parseInt(str.slice(8,10), 10); mm = parseInt(str.slice(10,12), 10); ss = parseInt(str.slice(12,14), 10); SSS = parseInt(str.slice(14,17), 10);
+      const d = new Date(Date.UTC(yyyy, MM-1, dd, HH, mm, ss, SSS));
+      if (d.getUTCFullYear() !== yyyy || d.getUTCMonth() !== MM-1 || d.getUTCDate() !== dd) throw new Error('无效日期');
+      return { date: new Date(d.getTime() - defaultTzOffset * 3600 * 1000), formatName: 'yyyyMMddHHmmssSSS', selfTz: false };
+    }
+  }
+
+  // 2. 纯数字带时区
+  let m = str.match(/^(\d{14})(Z|[+-]\d{4})$/);
+  if (m) {
+    const yyyy = parseInt(m[1].slice(0,4), 10);
+    const MM = parseInt(m[1].slice(4,6), 10);
+    const dd = parseInt(m[1].slice(6,8), 10);
+    const HH = parseInt(m[1].slice(8,10), 10);
+    const mm = parseInt(m[1].slice(10,12), 10);
+    const ss = parseInt(m[1].slice(12,14), 10);
+    const tzStr = m[2];
+    let tzOffset = 0;
+    if (tzStr !== 'Z') {
+      const sign = tzStr[0] === '-' ? -1 : 1;
+      const tzH = parseInt(tzStr.slice(1,3), 10);
+      const tzM = parseInt(tzStr.slice(3,5), 10);
+      tzOffset = sign * (tzH + tzM / 60);
+    }
+    const utcTime = Date.UTC(yyyy, MM-1, dd, HH, mm, ss);
+    const checkD = new Date(utcTime);
+    if (checkD.getUTCFullYear() !== yyyy || checkD.getUTCMonth() !== MM-1 || checkD.getUTCDate() !== dd) throw new Error('无效的日期时间');
+    return { date: new Date(utcTime - tzOffset * 3600 * 1000), formatName: 'yyyyMMddHHmmssZ', selfTz: true };
+  }
+
+  // 3. 带间隔的格式
+  const dateRegex = /^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:[.\s](\d{1,3}))?)?\s*(Z|[+-]\d{2}:?\d{2}|[A-Z]{2,4})?$/i;
+  m = str.match(dateRegex);
+  if (m) {
+    const yyyy = parseInt(m[1], 10);
+    const MM = parseInt(m[2], 10);
+    const dd = parseInt(m[3], 10);
+    const HH = m[4] ? parseInt(m[4], 10) : 0;
+    const mm = m[5] ? parseInt(m[5], 10) : 0;
+    const ss = m[6] ? parseInt(m[6], 10) : 0;
+    const SSS = m[7] ? parseInt(m[7].padEnd(3, '0'), 10) : 0;
+    const tzStr = m[8];
+
+    let selfTz = false;
+    let tzOffset = defaultTzOffset;
+
+    if (tzStr) {
+      selfTz = true;
+      if (tzStr.toUpperCase() === 'Z' || tzStr.toUpperCase() === 'UTC' || tzStr.toUpperCase() === 'GMT') tzOffset = 0;
+      else if (tzStr.toUpperCase() === 'JST') tzOffset = 9;
+      else if (tzStr.toUpperCase() === 'CST') tzOffset = 8;
+      else if (tzStr.toUpperCase() === 'EST') tzOffset = -5;
+      else if (tzStr.toUpperCase() === 'PST') tzOffset = -8;
+      else {
+        const sign = tzStr[0] === '-' ? -1 : 1;
+        const tzH = parseInt(tzStr.slice(1,3), 10);
+        const tzM = parseInt(tzStr.slice(tzStr.includes(':') ? 4 : 3), 10);
+        tzOffset = sign * (tzH + tzM / 60);
+      }
+    }
+
+    const utcTime = Date.UTC(yyyy, MM - 1, dd, HH, mm, ss, SSS);
+    const checkD = new Date(utcTime);
+    if (checkD.getUTCFullYear() !== yyyy || checkD.getUTCMonth() !== MM - 1 || checkD.getUTCDate() !== dd || checkD.getUTCHours() !== HH) {
+      throw new Error('无效的日期时间（例如存在 2 月 30 日或 25 点）');
+    }
+    
+    let fmtName = '';
+    const isT = str.includes('T') || str.includes('t');
+    const hasSlash = str.includes('/');
+    const hasCN = str.includes('年');
+    
+    if (m[4]) {
+      if (hasSlash) fmtName = 'yyyy/MM/dd';
+      else if (hasCN) fmtName = 'yyyy年MM月dd日';
+      else fmtName = 'yyyy-MM-dd';
+      
+      fmtName += isT ? "'T'HH:mm" : " HH:mm";
+      if (m[6]) fmtName += ':ss';
+      if (m[7]) fmtName += '.SSS';
+    } else {
+      if (hasSlash) fmtName = 'yyyy/MM/dd';
+      else if (hasCN) fmtName = 'yyyy年MM月dd日';
+      else fmtName = 'yyyy-MM-dd';
+    }
+    
+    if (tzStr) {
+      if (tzStr.toUpperCase() === 'Z') fmtName += " 'Z'";
+      else if (/^[+-]\d{2}:\d{2}$/.test(tzStr)) fmtName += ' XXX';
+      else if (/^[+-]\d{4}$/.test(tzStr)) fmtName += ' Z';
+      else fmtName += ' z';
+    }
+    
+    return { 
+      date: new Date(utcTime - tzOffset * 3600 * 1000), 
+      formatName: fmtName, 
+      selfTz: selfTz 
+    };
+  }
+
+  // 4. 仅时间
+  m = str.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?(?:[.\s](\d{1,3}))?$/);
+  if (m) {
+    const HH = parseInt(m[1], 10), mm = parseInt(m[2], 10), ss = m[3] ? parseInt(m[3], 10) : 0;
+    const SSS = m[4] ? parseInt(m[4].padEnd(3, '0'), 10) : 0;
+    if (HH > 23 || mm > 59 || ss > 59) throw new Error('无效的时间');
+    const now = new Date();
+    const yyyy = now.getUTCFullYear(), MM = now.getUTCMonth() + 1, dd = now.getUTCDate();
+    const utcTime = Date.UTC(yyyy, MM - 1, dd, HH, mm, ss, SSS);
+    return { date: new Date(utcTime - defaultTzOffset * 3600 * 1000), formatName: 'HH:mm:ss', selfTz: false };
+  }
+
+  // 5. RFC 2822
+  m = str.match(/^(?:[A-Za-z]{3},\s*)?(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+(\d{2}):(\d{2}):(\d{2})\s+(?:([+-]\d{4})|([A-Za-z]{1,4}))$/);
+  if (m) {
+    const months = { Jan:0, Feb:1, Mar:2, Apr:3, May:4, Jun:5, Jul:6, Aug:7, Sep:8, Oct:9, Nov:10, Dec:11 };
+    const dd = parseInt(m[1], 10);
+    const MM = months[m[2]];
+    if (MM === undefined) throw new Error('无效的月份');
+    const yyyy = parseInt(m[3], 10);
+    const HH = parseInt(m[4], 10), mm = parseInt(m[5], 10), ss = parseInt(m[6], 10);
+    const tzStr = m[7] || m[8];
+    let tzOffset = 0;
+    if (tzStr) {
+      if (tzStr.toUpperCase() === 'GMT' || tzStr.toUpperCase() === 'UTC') tzOffset = 0;
+      else if (tzStr.toUpperCase() === 'JST') tzOffset = 9;
+      else if (tzStr.toUpperCase() === 'CST') tzOffset = 8;
+      else if (tzStr.toUpperCase() === 'EST') tzOffset = -5;
+      else if (tzStr.toUpperCase() === 'PST') tzOffset = -8;
+      else {
+        const sign = tzStr[0] === '-' ? -1 : 1;
+        const tzH = parseInt(tzStr.slice(1,3), 10);
+        const tzM = parseInt(tzStr.slice(3,5), 10);
+        tzOffset = sign * (tzH + tzM / 60);
+      }
+    }
+    const utcTime = Date.UTC(yyyy, MM, dd, HH, mm, ss);
+    const checkD = new Date(utcTime);
+    if (checkD.getUTCMonth() !== MM || checkD.getUTCDate() !== dd) throw new Error('无效日期');
+    return { date: new Date(utcTime - tzOffset * 3600 * 1000), formatName: 'RFC 2822', selfTz: true };
+  }
+
+  throw new Error('无法识别的时间格式，请检查输入是否正确');
+}
+
+function renderTimestamp() {
+  return `
+  <div class="card">
+    <h2><span class="num">1</span>当前时间戳</h2>
+    <div class="actions" style="align-items: center;">
+      <span id="tsDisplay" style="font-size: 1.5rem; font-family: ui-monospace, monospace; font-weight: bold; color: var(--accent); margin-right: 16px;">-</span>
+      <label class="inline" for="tsUnit">单位：
+        <select id="tsUnit">
+          <option value="s">秒 (s)</option>
+          <option value="ms">毫秒 (ms)</option>
+        </select>
+      </label>
+      <button class="secondary" id="btnCopyTs">复制</button>
+      <button class="secondary" id="btnFillTs">填入下方输入</button>
+    </div>
+    <div class="hint">注：Unix 时间戳均指 UTC 时间。</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span>时间转换</h2>
+    <div class="row">
+      <div class="field">
+        <label>输入时间 / 时间戳 / 日期字符串</label>
+        <textarea id="tsInput" rows="3" spellcheck="false" placeholder="例如：1698372000、2023-10-27 10:00:00、2023-10-27T10:00:00Z"></textarea>
+        <div style="margin-top: 10px;">
+          <label class="inline" for="inputTz">输入时区（针对不带时区的格式）：
+            <select id="inputTz" class="tz-select"></select>
+          </label>
+          <div id="inputHint" class="hint" style="margin-top: 6px; color: #059669;"></div>
+          <div id="inputErr" class="hint" style="margin-top: 6px; color: #dc2626;"></div>
+        </div>
+      </div>
+      <div class="field">
+        <label>转换结果</label>
+        <textarea id="tsOutput" rows="3" readonly spellcheck="false"></textarea>
+        <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px;">
+          <label class="inline" for="outputFmt">目标格式：
+            <select id="outputFmt" style="flex: 1;"></select>
+          </label>
+          <label class="inline" for="outputTz">输出时区（针对不带时区的格式）：
+            <select id="outputTz" class="tz-select" style="flex: 1;"></select>
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="actions" style="margin-top: 14px;">
+      <button class="secondary" id="btnCopyOut">复制结果</button>
+      <button class="secondary" id="btnClearTs">清空</button>
+      <button class="secondary" id="btnSwapTs">交换</button>
+    </div>
+  </div>`;
+}
+
+function mountTimestamp(root) {
+  const q = sel => $(sel, root);
+  const tsDisplay = q('#tsDisplay');
+  const tsUnit = q('#tsUnit');
+  const inputEl = q('#tsInput');
+  const outputEl = q('#tsOutput');
+  const inputTzEl = q('#inputTz');
+  const outputTzEl = q('#outputTz');
+  const inputHint = q('#inputHint');
+  const inputErr = q('#inputErr');
+  const outputFmtEl = q('#outputFmt');
+
+  TIMEZONES.forEach(tz => {
+    inputTzEl.add(new Option(tz.label, tz.value));
+    outputTzEl.add(new Option(tz.label, tz.value));
+  });
+  inputTzEl.value = '8';
+  outputTzEl.value = '8';
+
+  DATE_FORMATS.forEach(f => {
+    outputFmtEl.add(new Option(f.name, f.id));
+  });
+  outputFmtEl.value = 'timestamp_s';
+
+  let currentDate = null;
+
+  function updateTs() {
+    const now = Date.now();
+    if (tsUnit.value === 's') {
+      tsDisplay.textContent = Math.floor(now / 1000);
+    } else {
+      tsDisplay.textContent = now;
+    }
+  }
+  setInterval(updateTs, 100);
+  updateTs();
+
+  function updateOutput() {
+    if (!currentDate) {
+      outputEl.value = '';
+      return;
+    }
+    const fmtId = outputFmtEl.value;
+    const fmt = DATE_FORMATS.find(f => f.id === fmtId);
+    let outTz = parseFloat(outputTzEl.value);
+    if (fmt.selfTz) {
+      outTz = 0;
+    }
+    outputEl.value = formatDate(currentDate, fmtId, outTz);
+  }
+
+  function doParse() {
+    inputHint.textContent = '';
+    inputErr.textContent = '';
+    outputEl.value = '';
+    currentDate = null;
+
+    const str = inputEl.value.trim();
+    if (!str) {
+      inputTzEl.disabled = false;
+      return;
+    }
+
+    const tzOffset = parseFloat(inputTzEl.value);
+    try {
+      const res = parseInput(str, tzOffset);
+      currentDate = res.date;
+      inputHint.textContent = `✓ 已识别格式：${res.formatName}`;
+      
+      if (res.selfTz) {
+        inputTzEl.disabled = true;
+      } else {
+        inputTzEl.disabled = false;
+      }
+      
+      updateOutput();
+    } catch (e) {
+      inputErr.textContent = `✗ ${e.message}`;
+      inputTzEl.disabled = false;
+    }
+  }
+
+  function syncOutputTzState() {
+    const fmt = DATE_FORMATS.find(f => f.id === outputFmtEl.value);
+    if (fmt.selfTz) {
+      outputTzEl.disabled = true;
+    } else {
+      outputTzEl.disabled = false;
+    }
+    updateOutput();
+  }
+
+  let debounceTimer;
+  inputEl.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(doParse, 300);
+  });
+
+  inputTzEl.addEventListener('change', doParse);
+  outputFmtEl.addEventListener('change', syncOutputTzState);
+  outputTzEl.addEventListener('change', updateOutput);
+  tsUnit.addEventListener('change', updateTs);
+
+  q('#btnFillTs').addEventListener('click', () => {
+    inputEl.value = tsDisplay.textContent;
+    doParse();
+  });
+
+  q('#btnSwapTs').addEventListener('click', () => {
+    if (!outputEl.value) return;
+    inputEl.value = outputEl.value;
+    doParse();
+  });
+
+  q('#btnClearTs').addEventListener('click', () => {
+    inputEl.value = '';
+    outputEl.value = '';
+    inputHint.textContent = '';
+    inputErr.textContent = '';
+    currentDate = null;
+    inputTzEl.disabled = false;
+    inputEl.focus();
+  });
+
+  q('#btnCopyTs').addEventListener('click', () => {
+    navigator.clipboard.writeText(tsDisplay.textContent).then(() => {
+      const btn = q('#btnCopyTs');
+      btn.textContent = '已复制';
+      setTimeout(() => btn.textContent = '复制', 1000);
+    });
+  });
+
+  q('#btnCopyOut').addEventListener('click', () => {
+    if (!outputEl.value) return;
+    navigator.clipboard.writeText(outputEl.value).then(() => {
+      const btn = q('#btnCopyOut');
+      btn.textContent = '已复制';
+      setTimeout(() => btn.textContent = '复制结果', 1000);
+    });
+  });
+
+  syncOutputTzState();
+}
+
+/* ============================================================
+ * 栏目七：正则表达式
+ * ============================================================ */
+function renderRegex() {
+  return `
+  <div class="card">
+    <h2><span class="num">1</span>正则表达式测试</h2>
+    <div class="field">
+      <div class="label-row">
+        <label>正则表达式（可包含标志，如 abc/g 或纯 abc）</label>
+        <button class="secondary" id="rxClearPattern">清空</button>
+      </div>
+      <input type="text" id="rxPattern" placeholder="例如：\\d+(?:\\.\\d+)?/g">
+    </div>
+    <div class="field" style="margin-top:14px">
+      <div class="label-row">
+        <label>测试内容</label>
+        <button class="secondary" id="rxClearText">清空</button>
+      </div>
+      <textarea id="rxText" rows="8" placeholder="输入需要匹配的文本…"></textarea>
+    </div>
+    <div class="status" id="rxStatus" style="margin-top:14px"></div>
+  </div>
+  <div class="card">
+    <h2><span class="num">2</span>匹配结果</h2>
+    <div class="field" style="margin-bottom:14px">
+      <div class="label-row">
+        <label>高亮预览（匹配位置）</label>
+      </div>
+      <div id="rxHighlight"></div>
+    </div>
+    <div class="field">
+      <div class="label-row">
+        <label>命中的字段（每行一个）</label>
+        <button class="secondary" id="rxCopy">复制结果</button>
+      </div>
+      <textarea id="rxResult" rows="10" readonly placeholder="命中的字段（每行一个）"></textarea>
+    </div>
+    <div class="hint">支持的标志：g（全局）、i（忽略大小写）、m（多行）、s（点号匹配换行）、u（Unicode）、y（粘性）。</div>
+  </div>`;
+}
+
+function mountRegex(root) {
+  const q = sel => $(sel, root);
+  const patEl = q('#rxPattern');
+  const textEl = q('#rxText');
+  const resEl = q('#rxResult');
+  const highlightEl = q('#rxHighlight');
+  const statusEl = q('#rxStatus');
+
+  function parseRegexInput(raw) {
+    const s = (raw || '').trim();
+    if (!s) throw new Error('请输入正则表达式');
+    let pattern, flags;
+    const m = s.match(/^([\s\S]+)\/([gimsuy]*)$/);
+    if (m && m[2].length > 0) {
+      pattern = m[1];
+      flags = m[2];
+    } else if (s[0] === '/' && s.lastIndexOf('/') > 0) {
+      const last = s.lastIndexOf('/');
+      pattern = s.slice(1, last);
+      flags = s.slice(last + 1).replace(/[^gimsuy]/g, '');
+    } else {
+      pattern = s;
+      flags = '';
+    }
+    // 强制开启全局搜索，方便提取所有符合条件的字段
+    if (!flags.includes('g')) {
+      flags += 'g';
+    }
+    return { pattern, flags };
+  }
+
+  function doAutoMatch() {
+    statusEl.className = 'status';
+    resEl.value = '';
+    highlightEl.innerHTML = '';
+    const raw = patEl.value;
+    const txt = textEl.value;
+    
+    if (!raw.trim() || !txt) return;
+
+    try {
+      const { pattern, flags } = parseRegexInput(raw);
+      const re = new RegExp(pattern, flags);
+      const lines = [];
+      let count = 0;
+      
+      let highlightedText = '';
+      let lastIndex = 0;
+
+      let m;
+      let guard = 0;
+      while ((m = re.exec(txt)) !== null) {
+        if (++guard > 100000) throw new Error('匹配次数过多，已中止');
+        count++;
+        lines.push(m[0]);
+        
+        if (m.index >= lastIndex) {
+          highlightedText += escapeHtml(txt.slice(lastIndex, m.index)) + '<mark style="background:#fef08a;color:#000;border-radius:2px;">' + escapeHtml(m[0]) + '</mark>';
+          lastIndex = m.index + m[0].length;
+        }
+        
+        if (m[0] === '') re.lastIndex++;
+      }
+      
+      if (lastIndex < txt.length) {
+        highlightedText += escapeHtml(txt.slice(lastIndex));
+      }
+      
+      highlightEl.innerHTML = highlightedText || escapeHtml(txt);
+      resEl.value = lines.join('\n');
+      setStatusEl(statusEl, count ? '✓ 找到 ' + count + ' 处匹配' : '✓ 未找到匹配结果', count ? 'ok' : 'info');
+    } catch (e) {
+      resEl.value = '';
+      highlightEl.innerHTML = '';
+      setStatusEl(statusEl, '✗ 匹配失败：' + (e.message || e), 'err');
+    }
+  }
+
+  patEl.addEventListener('input', doAutoMatch);
+  textEl.addEventListener('input', doAutoMatch);
+
+  q('#rxCopy').addEventListener('click', () => {
+    if (!resEl.value) return setStatusEl(statusEl, '结果为空', 'err');
+    navigator.clipboard.writeText(resEl.value).then(() => setStatusEl(statusEl, '✓ 已复制结果', 'ok'));
+  });
+  q('#rxClearPattern').addEventListener('click', () => { patEl.value = ''; patEl.focus(); doAutoMatch(); });
+  q('#rxClearText').addEventListener('click', () => { textEl.value = ''; textEl.focus(); doAutoMatch(); });
+}
+
+/* ============================================================
+ * 栏目八：随机 / 二维码
+ * ============================================================ */
+function renderRandom() {
+  return `
+  <div class="card">
+    <h2><span class="num">1</span>随机字符串</h2>
+    <div class="row">
+      <div class="field">
+        <label>长度（1 - 4096）</label>
+        <input type="text" id="rndLen" value="32">
+      </div>
+      <div class="field">
+        <label>字符类型</label>
+        <div class="checks" id="rndTypes">
+          <label class="inline"><input type="checkbox" id="rndUpper" checked> 大写字母 A-Z</label>
+          <label class="inline"><input type="checkbox" id="rndLower" checked> 小写字母 a-z</label>
+          <label class="inline"><input type="checkbox" id="rndDigit" checked> 数字 0-9</label>
+          <label class="inline"><input type="checkbox" id="rndSpecial"> 特殊字符 !@#$%^&*()-_=+[]{}&lt;&gt;?/|~</label>
+          <label class="inline"><input type="checkbox" id="rndSpace"> 空格</label>
+          <label class="inline"><input type="checkbox" id="rndNoAmbiguous"> 排除易混淆字符 (0 O o 1 l I |)</label>
+        </div>
+      </div>
+    </div>
+    <div class="field" style="margin-top:14px">
+      <div class="label-row">
+        <label>自定义追加字符（可留空）</label>
+        <button class="secondary" id="rndClearCustom">清空</button>
+      </div>
+      <input type="text" id="rndCustom" placeholder="例如：_-.@">
+    </div>
+    <div class="actions">
+      <button id="rndGen">生成字符串</button>
+      <button class="secondary" id="rndReset">重置</button>
+      <button class="secondary" id="rndCopy">复制结果</button>
+      <button class="secondary" id="rndToQr">填入二维码</button>
+    </div>
+    <div class="out">
+      <div class="field">
+        <label>生成结果</label>
+        <textarea id="rndOut" rows="4" readonly style="word-break: break-all;"></textarea>
+      </div>
+    </div>
+    <div class="status" id="rndStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span>随机数</h2>
+    <div class="row">
+      <div class="field"><label>最小值</label><input type="text" id="rndMin" value="1"></div>
+      <div class="field"><label>最大值</label><input type="text" id="rndMax" value="100"></div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <div class="field"><label>生成个数（1 - 1000）</label><input type="text" id="rndCount" value="1"></div>
+      <div class="field"><label>分隔符</label><input type="text" id="rndSep" value=","></div>
+    </div>
+    <div class="actions">
+      <button id="rndGenNum">生成随机数</button>
+      <button class="secondary" id="rndResetNum">重置</button>
+      <button class="secondary" id="rndCopyNum">复制结果</button>
+    </div>
+    <div class="out">
+      <div class="field">
+        <label>生成结果</label>
+        <textarea id="rndNumOut" rows="3" readonly style="word-break: break-all;"></textarea>
+      </div>
+    </div>
+    <div class="status" id="rndNumStatus"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">3</span>二维码生成</h2>
+    <div class="field">
+      <div class="label-row">
+        <label>内容（最多 1024 个字符）</label>
+        <button class="secondary" id="qrFillRnd">填入上方随机字符串</button>
+      </div>
+      <textarea id="qrText" rows="4" placeholder="输入要生成二维码的文本或网址…"></textarea>
+    </div>
+    <div class="actions">
+      <button id="qrGen">生成二维码</button>
+      <button class="secondary" id="qrDownload">下载图片</button>
+    </div>
+    <div class="status" id="qrStatus"></div>
+    <div class="qr-preview"><canvas id="qrCanvas" width="300" height="300"></canvas></div>
+    <div class="qr-summary" id="qrSummary"></div>
+    <div class="actions"><button class="secondary" id="qrToggleAdv">显示高级选项</button></div>
+    <div class="qr-adv" id="qrAdv" hidden>
+      <div class="field">
+        <label for="qrSpec">码制</label>
+        <select id="qrSpec">
+          <option value="qr">QR Code</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="qrEncoding">字符编码</label>
+        <select id="qrEncoding">
+          <option value="utf-8">UTF-8</option>
+          <option value="iso-8859-1">ISO-8859-1 (Latin-1)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="qrMode">编码模式</label>
+        <select id="qrMode">
+          <option value="auto">自动</option>
+          <option value="numeric">数字</option>
+          <option value="alphanumeric">字母数字</option>
+          <option value="byte">字节</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="qrEcc">容错率</label>
+        <select id="qrEcc">
+          <option value="L">L（7%）</option>
+          <option value="M" selected>M（15%）</option>
+          <option value="Q">Q（25%）</option>
+          <option value="H">H（30%）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="qrVersion">码版本</label>
+        <select id="qrVersion">
+          <option value="auto" selected>自动</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="qrMask">掩码编号</label>
+        <select id="qrMask">
+          <option value="auto" selected>自动</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="qrMargin">码边距（模块）</label>
+        <select id="qrMargin">
+          <option value="0">0</option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4" selected>4</option>
+          <option value="6">6</option>
+          <option value="8">8</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="qrSize">尺寸</label>
+        <select id="qrSize">
+          <option value="100">100x100px</option>
+          <option value="200">200x200px</option>
+          <option value="300" selected>300x300px</option>
+          <option value="400">400x400px</option>
+          <option value="500">500x500px</option>
+          <option value="600">600x600px</option>
+          <option value="custom">自定义尺寸</option>
+        </select>
+      </div>
+      <div class="field" id="qrSizeCustomWrap" style="display:none;">
+        <label>自定义尺寸 (px)</label>
+        <input type="text" id="qrSizeCustom" value="300">
+      </div>
+    </div>
+    <div class="hint">生成二维码时若当前设置装不下内容，会自动提高码版本/尺寸；也可以在高级选项里手动指定。</div>
+  </div>`;
+}
+
+function mountRandom(root) {
+  const q = sel => $(sel, root);
+  const rndStatus = q('#rndStatus');
+  const numStatus = q('#rndNumStatus');
+  const qrStatus = q('#qrStatus');
+
+  /* ---------- 随机字符串 ---------- */
+  const UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const LOWER = 'abcdefghijklmnopqrstuvwxyz';
+  const DIGIT = '0123456789';
+  const SPECIAL = '!@#$%^&*()-_=+[]{}<>?/|~';
+  const AMBIGUOUS = '0Oo1lI|';
+
+  function buildCharset() {
+    let set = '';
+    if (q('#rndUpper').checked) set += UPPER;
+    if (q('#rndLower').checked) set += LOWER;
+    if (q('#rndDigit').checked) set += DIGIT;
+    if (q('#rndSpecial').checked) set += SPECIAL;
+    if (q('#rndSpace').checked) set += ' ';
+    set += q('#rndCustom').value || '';
+    if (q('#rndNoAmbiguous').checked) {
+      set = set.split('').filter(ch => AMBIGUOUS.indexOf(ch) < 0).join('');
+    }
+    return Array.from(new Set(set.split(''))).join('');
+  }
+
+  function randomInt(maxExclusive) {
+    if (maxExclusive <= 0) return 0;
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+      const limit = Math.floor(0xFFFFFFFF / maxExclusive) * maxExclusive;
+      const buf = new Uint32Array(1);
+      let v;
+      do { crypto.getRandomValues(buf); v = buf[0]; } while (v >= limit);
+      return v % maxExclusive;
+    }
+    return Math.floor(Math.random() * maxExclusive);
+  }
+
+  function doGenString() {
+    rndStatus.className = 'status';
+    const lenRaw = q('#rndLen').value.trim();
+    if (!/^\d+$/.test(lenRaw)) return setStatusEl(rndStatus, '长度必须是正整数', 'err');
+    const len = parseInt(lenRaw, 10);
+    if (len < 1 || len > 4096) return setStatusEl(rndStatus, '长度必须在 1 - 4096 之间', 'err');
+    const charset = buildCharset();
+    if (!charset.length) return setStatusEl(rndStatus, '请至少选择一种字符类型', 'err');
+
+    const out = [];
+    const step = 4096;
+    for (let i = 0; i < len; i += step) {
+      const chunk = Math.min(step, len - i);
+      for (let k = 0; k < chunk; k++) out.push(charset[randomInt(charset.length)]);
+    }
+    q('#rndOut').value = out.join('');
+    setStatusEl(rndStatus, '✓ 已生成 ' + len + ' 位随机字符串（字符集 ' + charset.length + ' 个）', 'ok');
+  }
+
+  q('#rndGen').addEventListener('click', doGenString);
+  
+  q('#rndReset').addEventListener('click', () => {
+    q('#rndLen').value = '32';
+    q('#rndUpper').checked = true;
+    q('#rndLower').checked = true;
+    q('#rndDigit').checked = true;
+    q('#rndSpecial').checked = false;
+    q('#rndSpace').checked = false;
+    q('#rndNoAmbiguous').checked = false;
+    q('#rndCustom').value = '';
+    q('#rndOut').value = '';
+    rndStatus.className = 'status';
+  });
+
+  q('#rndClearCustom').addEventListener('click', () => { q('#rndCustom').value = ''; q('#rndCustom').focus(); });
+
+  q('#rndCopy').addEventListener('click', () => {
+    const v = q('#rndOut').value;
+    if (!v) return setStatusEl(rndStatus, '内容为空', 'err');
+    navigator.clipboard.writeText(v).then(() => setStatusEl(rndStatus, '✓ 已复制', 'ok'));
+  });
+  q('#rndToQr').addEventListener('click', () => {
+    const v = q('#rndOut').value;
+    if (!v) return setStatusEl(rndStatus, '请先生成随机字符串', 'err');
+    if (v.length > QR_MAX_LENGTH) return setStatusEl(rndStatus, '超过二维码 ' + QR_MAX_LENGTH + ' 字符上限，无法填入', 'err');
+    q('#qrText').value = v;
+    q('#qrText').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    doGenQr();
+  });
+
+  /* ---------- 随机数 ---------- */
+  function doGenNumbers() {
+    numStatus.className = 'status';
+    const minRaw = q('#rndMin').value.trim();
+    const maxRaw = q('#rndMax').value.trim();
+    const cntRaw = q('#rndCount').value.trim();
+    if (!/^-?\d+$/.test(minRaw) || !/^-?\d+$/.test(maxRaw)) return setStatusEl(numStatus, '最小值和最大值必须是整数', 'err');
+    if (!/^\d+$/.test(cntRaw)) return setStatusEl(numStatus, '个数必须是正整数', 'err');
+    let min = parseInt(minRaw, 10), max = parseInt(maxRaw, 10);
+    if (min > max) { const t = min; min = max; max = t; }
+    const count = parseInt(cntRaw, 10);
+    if (count < 1 || count > RANDOM_NUM_MAX_COUNT) return setStatusEl(numStatus, '个数必须在 1 - ' + RANDOM_NUM_MAX_COUNT + ' 之间', 'err');
+    const span = max - min + 1;
+    const sep = q('#rndSep').value || ',';
+    const out = [];
+    for (let i = 0; i < count; i++) out.push(String(min + randomInt(span)));
+    q('#rndNumOut').value = out.join(sep);
+    setStatusEl(numStatus, '✓ 已生成 ' + count + ' 个 [' + min + ', ' + max + '] 区间内的随机整数', 'ok');
+  }
+
+  q('#rndGenNum').addEventListener('click', doGenNumbers);
+  
+  q('#rndResetNum').addEventListener('click', () => {
+    q('#rndMin').value = '1';
+    q('#rndMax').value = '100';
+    q('#rndCount').value = '1';
+    q('#rndSep').value = ',';
+    q('#rndNumOut').value = '';
+    numStatus.className = 'status';
+  });
+
+  q('#rndCopyNum').addEventListener('click', () => {
+    const v = q('#rndNumOut').value;
+    if (!v) return setStatusEl(numStatus, '内容为空', 'err');
+    navigator.clipboard.writeText(v).then(() => setStatusEl(numStatus, '✓ 已复制', 'ok'));
+  });
+
+  /* ---------- 二维码 ---------- */
+  const verSel = q('#qrVersion');
+  for (let v = 1; v <= 40; v++) {
+    const o = document.createElement('option');
+    o.value = String(v);
+    o.textContent = '版本 ' + v + '（' + (v * 4 + 17) + '×' + (v * 4 + 17) + '）';
+    verSel.appendChild(o);
+  }
+  const maskSel = q('#qrMask');
+  for (let m = 0; m < 8; m++) {
+    const o = document.createElement('option');
+    o.value = String(m);
+    o.textContent = '掩码 ' + m;
+    maskSel.appendChild(o);
+  }
+
+  q('#qrToggleAdv').addEventListener('click', () => {
+    const adv = q('#qrAdv');
+    adv.hidden = !adv.hidden;
+    q('#qrToggleAdv').textContent = adv.hidden ? '显示高级选项' : '收起高级选项';
+  });
+
+  let lastCanvasDataUrl = null;
+
+  function doGenQr() {
+    qrStatus.className = 'status';
+    const text = q('#qrText').value;
+    if (!text) {
+      q('#qrSummary').textContent = '';
+      lastCanvasDataUrl = null;
+      const canvas = q('#qrCanvas');
+      canvas.width = 300; canvas.height = 300;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 300, 300);
+      return;
+    }
+    if (text.length > QR_MAX_LENGTH) {
+      setStatusEl(qrStatus, '内容超过 ' + QR_MAX_LENGTH + ' 个字符上限（当前 ' + text.length + '）', 'err');
+      q('#qrSummary').textContent = '';
+      lastCanvasDataUrl = null;
+      const canvas = q('#qrCanvas');
+      canvas.width = 300; canvas.height = 300;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, 300, 300);
+      return;
+    }
+
+    const ecc = q('#qrEcc').value;
+    const encoding = q('#qrEncoding').value;
+    const mode = q('#qrMode').value;
+    const versionSel = q('#qrVersion').value;
+    const maskSelV = q('#qrMask').value;
+    const margin = parseInt(q('#qrMargin').value, 10) || 0;
+    const sizeSel = q('#qrSize').value;
+
+    const minVersion = versionSel === 'auto' ? 1 : parseInt(versionSel, 10);
+    const maxVersion = versionSel === 'auto' ? 40 : parseInt(versionSel, 10);
+    const mask = maskSelV === 'auto' ? -1 : parseInt(maskSelV, 10);
+
+    let targetSize = 300;
+    if (sizeSel === 'custom') {
+      targetSize = parseInt(q('#qrSizeCustom').value, 10) || 300;
+    } else {
+      targetSize = parseInt(sizeSel, 10);
+    }
+
+    const t0 = performance.now();
+    try {
+      const result = generateQRCode(text, {
+        ecc: ecc,
+        encoding: encoding,
+        mode: mode,
+        minVersion: minVersion,
+        maxVersion: maxVersion,
+        mask: mask
+      });
+      const t1 = performance.now();
+
+      const canvas = q('#qrCanvas');
+      const dim = renderQrCanvas(canvas, result.modules, result.size, margin, targetSize);
+      lastCanvasDataUrl = canvas.toDataURL('image/png');
+
+      q('#qrSummary').innerHTML =
+        '版本 <b>' + result.version + '</b>（' + result.size + '×' + result.size + ' 模块） · ' +
+        '容错率 <b>' + result.ecc + '</b> · 掩码 <b>' + result.mask + '</b><br>' +
+        '字符编码 <b>' + encoding.toUpperCase() + '</b> · 编码模式 <b>' + result.mode + '</b> · ' +
+        '边距 <b>' + margin + '</b> · 输出 <b>' + dim + '×' + dim + ' px</b>';
+
+      setStatusEl(qrStatus, '✓ 生成成功（' + (t1 - t0).toFixed(0) + ' ms）', 'ok');
+    } catch (e) {
+      q('#qrSummary').textContent = '';
+      lastCanvasDataUrl = null;
+      const canvas = q('#qrCanvas');
+      canvas.width = targetSize; canvas.height = targetSize;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, targetSize, targetSize);
+      setStatusEl(qrStatus, '✗ 生成失败：' + (e.message || e), 'err');
+    }
+  }
+
+  q('#qrGen').addEventListener('click', doGenQr);
+
+  q('#qrSize').addEventListener('change', () => {
+    q('#qrSizeCustomWrap').style.display = q('#qrSize').value === 'custom' ? '' : 'none';
+    if (q('#qrText').value) doGenQr();
+  });
+  
+  q('#qrSizeCustom').addEventListener('input', () => {
+    if (q('#qrText').value) doGenQr();
+  });
+
+  q('#qrAdv').addEventListener('change', () => {
+    if (q('#qrText').value) doGenQr();
+  });
+  q('#qrAdv').addEventListener('input', () => {
+    if (q('#qrText').value) doGenQr();
+  });
+
+  q('#qrFillRnd').addEventListener('click', () => {
+    const v = q('#rndOut').value;
+    if (!v) return setStatusEl(qrStatus, '请先生成随机字符串', 'err');
+    if (v.length > QR_MAX_LENGTH) return setStatusEl(qrStatus, '超过 ' + QR_MAX_LENGTH + ' 字符上限', 'err');
+    q('#qrText').value = v;
+    doGenQr();
+  });
+  q('#qrDownload').addEventListener('click', () => {
+    if (!lastCanvasDataUrl) return setStatusEl(qrStatus, '请先生成二维码', 'err');
+    const a = document.createElement('a');
+    a.href = lastCanvasDataUrl;
+    a.download = 'qrcode.png';
+    a.click();
+    setStatusEl(qrStatus, '✓ 已开始下载', 'ok');
+  });
+}
+
+/* ============================================================
+ * 二维码编码核心（QR Code Model 2，版本 1-40，数字/字母数字/字节）
+ * ============================================================ */
+
+/* ---- GF(256) 运算 ---- */
+const QRMath = (function () {
+  const EXP = new Array(256);
+  const LOG = new Array(256);
+  for (let i = 0; i < 8; i++) EXP[i] = 1 << i;
+  for (let i = 8; i < 256; i++) EXP[i] = EXP[i - 4] ^ EXP[i - 5] ^ EXP[i - 6] ^ EXP[i - 8];
+  for (let i = 0; i < 255; i++) LOG[EXP[i]] = i;
+  return {
+    exp(n) { while (n < 0) n += 255; while (n >= 256) n -= 255; return EXP[n]; },
+    log(n) { if (n < 1) throw new Error('QRMath.log(' + n + ')'); return LOG[n]; }
+  };
+})();
+
+function QRPolynomial(num, shift) {
+  let offset = 0;
+  while (offset < num.length && num[offset] === 0) offset++;
+  this.num = new Array(num.length - offset + shift).fill(0);
+  for (let i = 0; i < num.length - offset; i++) this.num[i] = num[i + offset];
+}
+QRPolynomial.prototype.getAt = function (i) { return this.num[i]; };
+QRPolynomial.prototype.getLength = function () { return this.num.length; };
+QRPolynomial.prototype.multiply = function (e) {
+  const num = new Array(this.getLength() + e.getLength() - 1).fill(0);
+  for (let i = 0; i < this.getLength(); i++) {
+    for (let j = 0; j < e.getLength(); j++) {
+      num[i + j] ^= QRMath.exp(QRMath.log(this.getAt(i)) + QRMath.log(e.getAt(j)));
+    }
+  }
+  return new QRPolynomial(num, 0);
+};
+QRPolynomial.prototype.mod = function (e) {
+  if (this.getLength() - e.getLength() < 0) return this;
+  const ratio = QRMath.log(this.getAt(0)) - QRMath.log(e.getAt(0));
+  const num = this.num.slice();
+  for (let i = 0; i < e.getLength(); i++) {
+    num[i] ^= QRMath.exp(QRMath.log(e.getAt(i)) + ratio);
+  }
+  return new QRPolynomial(num, 0).mod(e);
+};
+
+function qrErrorCorrectPolynomial(len) {
+  let a = new QRPolynomial([1], 0);
+  for (let i = 0; i < len; i++) {
+    a = a.multiply(new QRPolynomial([1, QRMath.exp(i)], 0));
+  }
+  return a;
+}
+
+/* ---- 位缓冲 ---- */
+function QRBitBuffer() { this.buffer = []; this.length = 0; }
+QRBitBuffer.prototype.put = function (num, length) {
+  for (let i = 0; i < length; i++) {
+    this.putBit(((num >>> (length - i - 1)) & 1) === 1);
+  }
+};
+QRBitBuffer.prototype.putBit = function (bit) {
+  const bufIndex = Math.floor(this.length / 8);
+  if (this.buffer.length <= bufIndex) this.buffer.push(0);
+  if (bit) this.buffer[bufIndex] |= (0x80 >>> (this.length % 8));
+  this.length++;
+};
+
+/* ---- RS 分块表 ---- */
+const QR_ECC_INDEX = { L: 0, M: 1, Q: 2, H: 3 };
+const QR_RS_BLOCK_TABLE = [
+  /*1 */ [[1,26,19],[1,26,16],[1,26,13],[1,26,9]],
+  /*2 */ [[1,44,34],[1,44,28],[1,44,22],[1,44,16]],
+  /*3 */ [[1,70,55],[1,70,44],[2,35,17],[2,35,13]],
+  /*4 */ [[1,100,80],[2,50,32],[2,50,24],[4,25,9]],
+  /*5 */ [[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12]],
+  /*6 */ [[2,86,68],[4,43,27],[4,43,19],[4,43,15]],
+  /*7 */ [[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14]],
+  /*8 */ [[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15]],
+  /*9 */ [[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13]],
+  /*10*/ [[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16]],
+  /*11*/ [[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13]],
+  /*12*/ [[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15]],
+  /*13*/ [[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12]],
+  /*14*/ [[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13]],
+  /*15*/ [[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12,7,37,13]],
+  /*16*/ [[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16]],
+  /*17*/ [[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15]],
+  /*18*/ [[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15]],
+  /*19*/ [[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14]],
+  /*20*/ [[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16]],
+  /*21*/ [[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17]],
+  /*22*/ [[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13]],
+  /*23*/ [[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16]],
+  /*24*/ [[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17]],
+  /*25*/ [[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16]],
+  /*26*/ [[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17]],
+  /*27*/ [[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16]],
+  /*28*/ [[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16]],
+  /*29*/ [[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16]],
+  /*30*/ [[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16]],
+  /*31*/ [[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16]],
+  /*32*/ [[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16]],
+  /*33*/ [[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16]],
+  /*34*/ [[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17]],
+  /*35*/ [[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16]],
+  /*36*/ [[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16]],
+  /*37*/ [[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16]],
+  /*38*/ [[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16]],
+  /*39*/ [[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16]],
+  /*40*/ [[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]]
+];
+
+/* ---- 对齐图案位置表 ---- */
+const QR_PATTERN_POSITION = [
+  [],
+  [6, 18], [6, 22], [6, 26], [6, 30], [6, 34],
+  [6, 22, 38], [6, 24, 42], [6, 26, 46], [6, 28, 50], [6, 30, 54],
+  [6, 32, 58], [6, 34, 62], [6, 26, 46, 66], [6, 26, 48, 68], [6, 26, 50, 70],
+  [6, 30, 54, 74], [6, 30, 56, 78], [6, 30, 58, 82], [6, 30, 62, 86], [6, 34, 62, 90],
+  [6, 28, 50, 72, 94], [6, 26, 50, 74, 98], [6, 30, 54, 78, 102], [6, 28, 54, 80, 106], [6, 32, 58, 84, 110],
+  [6, 30, 58, 86, 114], [6, 34, 62, 90, 118], [6, 26, 50, 74, 98, 122], [6, 30, 54, 78, 102, 126], [6, 26, 52, 78, 104, 130],
+  [6, 30, 56, 82, 108, 134], [6, 34, 60, 86, 112, 138], [6, 30, 58, 86, 114, 142], [6, 34, 62, 90, 118, 146], [6, 30, 54, 78, 102, 126, 150],
+  [6, 24, 50, 76, 102, 128, 154], [6, 28, 54, 80, 106, 132, 158], [6, 32, 58, 84, 110, 136, 162], [6, 26, 54, 82, 110, 138, 166], [6, 30, 58, 86, 114, 142, 170]
+];
+
+function qrRsBlocks(version, ecc) {
+  const row = QR_RS_BLOCK_TABLE[version - 1][QR_ECC_INDEX[ecc]];
+  const blocks = [];
+  for (let i = 0; i < row.length; i += 3) {
+    for (let j = 0; j < row[i]; j++) blocks.push({ total: row[i + 1], data: row[i + 2] });
+  }
+  return blocks;
+}
+function qrDataCapacityBytes(version, ecc) {
+  return qrRsBlocks(version, ecc).reduce((s, b) => s + b.data, 0);
+}
+function qrCharCountBits(version, mode) {
+  const idx = version <= 9 ? 0 : (version <= 26 ? 1 : 2);
+  if (mode === 'numeric') return [10, 12, 14][idx];
+  if (mode === 'alphanumeric') return [9, 11, 13][idx];
+  return [8, 16, 16][idx];
+}
+const QR_ALNUM_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+
+function detectQrMode(text) {
+  if (/^[0-9]+$/.test(text)) return 'numeric';
+  if (/^[0-9A-Z $%*+\-./:]+$/.test(text)) return 'alphanumeric';
+  return 'byte';
+}
+
+function qrBuildBits(text, mode, encoding, version) {
+  const buf = new QRBitBuffer();
+  const modeIndicator = { numeric: 1, alphanumeric: 2, byte: 4 }[mode];
+  buf.put(modeIndicator, 4);
+
+  if (mode === 'numeric') {
+    buf.put(text.length, qrCharCountBits(version, mode));
+    for (let i = 0; i < text.length; i += 3) {
+      const chunk = text.substr(i, 3);
+      buf.put(parseInt(chunk, 10), [0, 4, 7, 10][chunk.length]);
+    }
+  } else if (mode === 'alphanumeric') {
+    buf.put(text.length, qrCharCountBits(version, mode));
+    for (let i = 0; i < text.length; i += 2) {
+      if (i + 1 < text.length) {
+        buf.put(QR_ALNUM_CHARS.indexOf(text[i]) * 45 + QR_ALNUM_CHARS.indexOf(text[i + 1]), 11);
+      } else {
+        buf.put(QR_ALNUM_CHARS.indexOf(text[i]), 6);
+      }
+    }
+  } else {
+    let bytes;
+    if (encoding === 'iso-8859-1') {
+      bytes = new Uint8Array(text.length);
+      for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i) & 0xff;
+    } else {
+      bytes = new TextEncoder().encode(text);
+    }
+    buf.put(bytes.length, qrCharCountBits(version, mode));
+    for (let i = 0; i < bytes.length; i++) buf.put(bytes[i], 8);
+  }
+  return buf;
+}
+
+const QR_MASK_FUNCS = [
+  (i, j) => (i + j) % 2 === 0,
+  (i, j) => i % 2 === 0,
+  (i, j) => j % 3 === 0,
+  (i, j) => (i + j) % 3 === 0,
+  (i, j) => (Math.floor(i / 2) + Math.floor(j / 3)) % 2 === 0,
+  (i, j) => ((i * j) % 2) + ((i * j) % 3) === 0,
+  (i, j) => (((i * j) % 2) + ((i * j) % 3)) % 2 === 0,
+  (i, j) => (((i * j) % 3) + ((i + j) % 2)) % 2 === 0
+];
+
+function qrBchDigit(data) {
+  let digit = 0;
+  while (data !== 0) { digit++; data >>>= 1; }
+  return digit;
+}
+const QR_G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+const QR_G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+const QR_G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+function qrBchTypeInfo(data) {
+  let d = data << 10;
+  while (qrBchDigit(d) - qrBchDigit(QR_G15) >= 0) {
+    d ^= (QR_G15 << (qrBchDigit(d) - qrBchDigit(QR_G15)));
+  }
+  return ((data << 10) | d) ^ QR_G15_MASK;
+}
+function qrBchTypeNumber(data) {
+  let d = data << 12;
+  while (qrBchDigit(d) - qrBchDigit(QR_G18) >= 0) {
+    d ^= (QR_G18 << (qrBchDigit(d) - qrBchDigit(QR_G18)));
+  }
+  return (data << 12) | d;
+}
+
+function qrBuildMatrix(version, ecc, dataBytes, maskPattern) {
+  const size = version * 4 + 17;
+  const modules = [];
+  for (let i = 0; i < size; i++) modules.push(new Array(size).fill(null));
+
+  function setupPositionProbePattern(row, col) {
+    for (let r = -1; r <= 7; r++) {
+      if (row + r < 0 || size <= row + r) continue;
+      for (let c = -1; c <= 7; c++) {
+        if (col + c < 0 || size <= col + c) continue;
+        modules[row + r][col + c] =
+          (r >= 0 && r <= 6 && (c === 0 || c === 6)) ||
+          (c >= 0 && c <= 6 && (r === 0 || r === 6)) ||
+          (r >= 2 && r <= 4 && c >= 2 && c <= 4);
+      }
+    }
+  }
+  setupPositionProbePattern(0, 0);
+  setupPositionProbePattern(size - 7, 0);
+  setupPositionProbePattern(0, size - 7);
+
+  const pos = QR_PATTERN_POSITION[version - 1];
+  for (let i = 0; i < pos.length; i++) {
+    for (let j = 0; j < pos.length; j++) {
+      const row = pos[i], col = pos[j];
+      if (modules[row][col] !== null) continue;
+      for (let r = -2; r <= 2; r++) {
+        for (let c = -2; c <= 2; c++) {
+          modules[row + r][col + c] = (r === -2 || r === 2 || c === -2 || c === 2 || (r === 0 && c === 0));
+        }
+      }
+    }
+  }
+
+  for (let r = 8; r < size - 8; r++) {
+    if (modules[r][6] === null) modules[r][6] = (r % 2 === 0);
+  }
+  for (let c = 8; c < size - 8; c++) {
+    if (modules[6][c] === null) modules[6][c] = (c % 2 === 0);
+  }
+
+  const typeInfo = qrBchTypeInfo((QR_ECC_INDEX[ecc] << 3) | maskPattern);
+  for (let i = 0; i < 15; i++) {
+    const mod = ((typeInfo >> i) & 1) === 1;
+    if (i < 6) modules[i][8] = mod;
+    else if (i < 8) modules[i + 1][8] = mod;
+    else modules[size - 15 + i][8] = mod;
+  }
+  for (let i = 0; i < 15; i++) {
+    const mod = ((typeInfo >> i) & 1) === 1;
+    if (i < 8) modules[8][size - i - 1] = mod;
+    else if (i < 9) modules[8][15 - i - 1 + 1] = mod;
+    else modules[8][15 - i - 1] = mod;
+  }
+  modules[size - 8][8] = true;
+
+  if (version >= 7) {
+    const verInfo = qrBchTypeNumber(version);
+    for (let i = 0; i < 18; i++) {
+      const mod = ((verInfo >> i) & 1) === 1;
+      modules[Math.floor(i / 3)][i % 3 + size - 8 - 3] = mod;
+    }
+    for (let i = 0; i < 18; i++) {
+      const mod = ((verInfo >> i) & 1) === 1;
+      modules[i % 3 + size - 8 - 3][Math.floor(i / 3)] = mod;
+    }
+  }
+
+  const maskFunc = QR_MASK_FUNCS[maskPattern];
+  let inc = -1;
+  let row = size - 1;
+  let bitIndex = 7;
+  let byteIndex = 0;
+  for (let col = size - 1; col > 0; col -= 2) {
+    if (col === 6) col--;
+    while (true) {
+      for (let c = 0; c < 2; c++) {
+        if (modules[row][col - c] === null) {
+          let dark = false;
+          if (byteIndex < dataBytes.length) {
+            dark = ((dataBytes[byteIndex] >>> bitIndex) & 1) === 1;
+          }
+          if (maskFunc(row, col - c)) dark = !dark;
+          modules[row][col - c] = dark;
+          bitIndex--;
+          if (bitIndex === -1) { byteIndex++; bitIndex = 7; }
+        }
+      }
+      row += inc;
+      if (row < 0 || size <= row) {
+        row -= inc;
+        inc = -inc;
+        break;
+      }
+    }
+  }
+  return modules;
+}
+
+function qrPenalty(modules, size) {
+  let score = 0;
+  for (let r = 0; r < size; r++) {
+    let run = 1;
+    for (let c = 1; c < size; c++) {
+      if (modules[r][c] === modules[r][c - 1]) run++;
+      else { if (run >= 5) score += 3 + (run - 5); run = 1; }
+    }
+    if (run >= 5) score += 3 + (run - 5);
+  }
+  for (let c = 0; c < size; c++) {
+    let run = 1;
+    for (let r = 1; r < size; r++) {
+      if (modules[r][c] === modules[r - 1][c]) run++;
+      else { if (run >= 5) score += 3 + (run - 5); run = 1; }
+    }
+    if (run >= 5) score += 3 + (run - 5);
+  }
+  for (let r = 0; r < size - 1; r++) {
+    for (let c = 0; c < size - 1; c++) {
+      const v = modules[r][c];
+      if (v === modules[r][c + 1] && v === modules[r + 1][c] && v === modules[r + 1][c + 1]) score += 3;
+    }
+  }
+  let dark = 0;
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) if (modules[r][c]) dark++;
+  }
+  const ratio = dark / (size * size);
+  score += Math.floor(Math.abs(ratio * 100 - 50) / 5) * 10;
+  return score;
+}
+
+function generateQRCode(text, opts) {
+  opts = opts || {};
+  const ecc = opts.ecc || 'M';
+  const encoding = opts.encoding || 'utf-8';
+  let mode = opts.mode || 'auto';
+  if (mode === 'auto') mode = detectQrMode(text);
+
+  if (mode === 'numeric' && !/^[0-9]+$/.test(text)) {
+    throw new Error('内容包含非数字字符，无法使用「数字」编码模式');
+  }
+  if (mode === 'alphanumeric' && !/^[0-9A-Z $%*+\-./:]+$/.test(text)) {
+    throw new Error('内容包含「字母数字」模式不支持的字符（仅允许 0-9 A-Z 空格 $%*+-./:）');
+  }
+
+  const minVer = opts.minVersion || 1;
+  const maxVer = opts.maxVersion || 40;
+
+  let version = -1, buf = null;
+  for (let v = minVer; v <= maxVer; v++) {
+    const b = qrBuildBits(text, mode, encoding, v);
+    const capBits = qrDataCapacityBytes(v, ecc) * 8;
+    if (b.length <= capBits) { version = v; buf = b; break; }
+  }
+  if (version < 0) {
+    if (minVer > 1 || maxVer < 40) {
+      throw new Error('内容超出所选版本容量，请改用「自动」版本或降低容错率');
+    }
+    throw new Error('内容过长，超出二维码最大容量（版本 40 / 容错率 ' + ecc + '）');
+  }
+
+  const capBits = qrDataCapacityBytes(version, ecc) * 8;
+  const terminator = Math.min(4, capBits - buf.length);
+  if (terminator > 0) buf.put(0, terminator);
+  while (buf.length % 8 !== 0) buf.putBit(false);
+  const pads = [0xEC, 0x11];
+  let padIdx = 0;
+  while (buf.length < capBits) { buf.put(pads[padIdx], 8); padIdx = 1 - padIdx; }
+
+  const dataBytes = [];
+  for (let i = 0; i < buf.buffer.length; i++) dataBytes.push(buf.buffer[i] & 0xff);
+
+  const blocks = qrRsBlocks(version, ecc);
+  let offset = 0;
+  const dataBlocks = [];
+  const ecBlocks = [];
+  for (let bi = 0; bi < blocks.length; bi++) {
+    const b = blocks[bi];
+    const d = dataBytes.slice(offset, offset + b.data);
+    offset += b.data;
+    dataBlocks.push(d);
+    const ecLen = b.total - b.data;
+    const rsPoly = qrErrorCorrectPolynomial(ecLen);
+    const modPoly = new QRPolynomial(d, rsPoly.getLength() - 1).mod(rsPoly);
+    const ec = new Array(ecLen).fill(0);
+    for (let i = 0; i < ec.length; i++) {
+      const modIndex = i + modPoly.getLength() - ec.length;
+      ec[i] = modIndex >= 0 ? modPoly.getAt(modIndex) : 0;
+    }
+    ecBlocks.push(ec);
+  }
+
+  const maxDataLen = dataBlocks.reduce((m, b) => Math.max(m, b.length), 0);
+  const maxEcLen = ecBlocks.reduce((m, b) => Math.max(m, b.length), 0);
+  const finalBytes = [];
+  for (let i = 0; i < maxDataLen; i++) {
+    for (let bi = 0; bi < dataBlocks.length; bi++) {
+      if (i < dataBlocks[bi].length) finalBytes.push(dataBlocks[bi][i]);
+    }
+  }
+  for (let i = 0; i < maxEcLen; i++) {
+    for (let bi = 0; bi < ecBlocks.length; bi++) {
+      if (i < ecBlocks[bi].length) finalBytes.push(ecBlocks[bi][i]);
+    }
+  }
+
+  let mask = opts.mask;
+  if (mask == null || mask < 0 || mask > 7) {
+    let bestScore = Infinity;
+    let bestMask = 0;
+    for (let m = 0; m < 8; m++) {
+      const mods = qrBuildMatrix(version, ecc, finalBytes, m);
+      const sc = qrPenalty(mods, version * 4 + 17);
+      if (sc < bestScore) { bestScore = sc; bestMask = m; }
+    }
+    mask = bestMask;
+  }
+
+  const modules = qrBuildMatrix(version, ecc, finalBytes, mask);
+  return {
+    version: version,
+    size: version * 4 + 17,
+    ecc: ecc,
+    mask: mask,
+    mode: mode,
+    modules: modules
+  };
+}
+
+function renderQrCanvas(canvas, modules, size, margin, targetSize) {
+  let scale = Math.max(1, Math.floor(targetSize / (size + margin * 2)));
+  if (scale < 1) scale = 1;
+  const dim = (size + margin * 2) * scale;
+  canvas.width = dim;
+  canvas.height = dim;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, dim, dim);
+  ctx.fillStyle = '#000000';
+  for (let r = 0; r < size; r++) {
+    for (let c = 0; c < size; c++) {
+      if (modules[r][c]) {
+        ctx.fillRect((c + margin) * scale, (r + margin) * scale, scale, scale);
+      }
+    }
+  }
+  return dim;
+}
+
+/* ============================================================
+ * 启动
+ * ============================================================ */
+initApp();
+</script>
+</body>
+</html>
