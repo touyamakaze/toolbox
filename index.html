@@ -1,120 +1,120 @@
 <!DOCTYPE html>
 <html lang="zh">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>工具箱</title>
-<link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>工具箱</title>
+    <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div class="app">
-  <nav class="tabs" id="tabs"></nav>
-  <main id="views"></main>
+    <nav class="tabs" id="tabs"></nav>
+    <main id="views"></main>
 </div>
 
-<script src="shared.js"></script>
+<script src="js/shared.js"></script>
 <script>
-"use strict";
+    "use strict";
 
-/* ============================================================
- * 栏目配置表（扩展新栏目时只需在此添加一项，并新建对应 .html）
- * ============================================================ */
-const MODULES = [
-  { id: 'rsa',       name: 'RSA密钥工具', url: 'rsa.html' },
-  { id: 'sign',      name: '加签/验签',   url: 'sign.html' },
-  { id: 'encrypt',   name: '加密/解密',   url: 'encrypt.html' },
-  { id: 'codec',     name: '编码/解码',   url: 'codec.html' },
-  { id: 'format',    name: '格式化/压缩', url: 'format.html' },
-  { id: 'timestamp', name: '时间戳转换', url: 'timestamp.html' },
-  { id: 'regex',     name: '正则表达式',  url: 'regex.html' },
-  { id: 'random',    name: '随机/二维码', url: 'random.html' }
-];
+    /* ============================================================
+     * 栏目配置表（扩展新栏目时只需在此添加一项，并新建对应 .html）
+     * ============================================================ */
+    const MODULES = [
+        { id: 'rsa',       name: 'RSA密钥工具', url: 'html/rsa.html' },
+        { id: 'sign',      name: '加签/验签',   url: 'html/sign.html' },
+        { id: 'encrypt',   name: '加密/解密',   url: 'html/encrypt.html' },
+        { id: 'codec',     name: '编码/解码',   url: 'html/codec.html' },
+        { id: 'format',    name: '格式化/压缩', url: 'html/format.html' },
+        { id: 'timestamp', name: '时间戳转换', url: 'html/timestamp.html' },
+        { id: 'regex',     name: '正则表达式',  url: 'html/regex.html' },
+        { id: 'random',    name: '随机/二维码', url: 'html/random.html' }
+    ];
 
-const loadedModules = new Set();
+    const loadedModules = new Set();
 
-function extractModuleParts(htmlText) {
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(htmlText, 'text/html');
-  const scripts = Array.from(doc.querySelectorAll('script')).map(s => ({
-    src: s.getAttribute('src') || '',
-    type: s.getAttribute('type') || '',
-    code: s.textContent || ''
-  }));
-  Array.from(doc.querySelectorAll('script')).forEach(s => s.remove());
-  const html = doc.body ? doc.body.innerHTML : htmlText;
-  return { html, scripts };
-}
-
-function executeModuleScripts(viewEl, scripts) {
-  for (const sc of scripts) {
-    const el = document.createElement('script');
-    if (sc.type) el.type = sc.type;
-    if (sc.src) {
-      el.src = sc.src;
-      viewEl.appendChild(el);
-    } else {
-      // 使用块级作用域包裹，避免多栏目顶层 const/let 冲突
-      el.textContent = '{\n' + sc.code + '\n}';
-      viewEl.appendChild(el);
+    function extractModuleParts(htmlText) {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(htmlText, 'text/html');
+        const scripts = Array.from(doc.querySelectorAll('script')).map(s => ({
+            src: s.getAttribute('src') || '',
+            type: s.getAttribute('type') || '',
+            code: s.textContent || ''
+        }));
+        Array.from(doc.querySelectorAll('script')).forEach(s => s.remove());
+        const html = doc.body ? doc.body.innerHTML : htmlText;
+        return { html, scripts };
     }
-  }
-}
 
-async function loadModule(mod) {
-  const viewEl = document.getElementById('view-' + mod.id);
-  if (!viewEl || loadedModules.has(mod.id)) return;
-  loadedModules.add(mod.id);
-  try {
-    const resp = await fetch(mod.url, { cache: 'no-cache' });
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    const text = await resp.text();
-    const { html, scripts } = extractModuleParts(text);
-    viewEl.innerHTML = html;
-    executeModuleScripts(viewEl, scripts);
-  } catch (e) {
-    loadedModules.delete(mod.id);
-    const isFileProto = location.protocol === 'file:';
-    viewEl.innerHTML =
-      '<div class="card"><div class="status err" style="display:block;">' +
-      '✗ 加载栏目「' + escapeHtml(mod.name) + '」（' + escapeHtml(mod.url) + '）失败：' + escapeHtml(e.message || e) +
-      (isFileProto ? '。当前为 file:// 协议打开，浏览器可能拦截本地 fetch 请求，建议通过本地静态服务器（如 Live Server / python -m http.server）访问 index.html。' : '') +
-      '</div></div>';
-  }
-}
+    function executeModuleScripts(viewEl, scripts) {
+        for (const sc of scripts) {
+            const el = document.createElement('script');
+            if (sc.type) el.type = sc.type;
+            if (sc.src) {
+                el.src = sc.src;
+                viewEl.appendChild(el);
+            } else {
+                // 使用块级作用域包裹，避免多栏目顶层 const/let 冲突
+                el.textContent = '{\n' + sc.code + '\n}';
+                viewEl.appendChild(el);
+            }
+        }
+    }
 
-function switchTo(id) {
-  $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.id === id));
-  $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
-  const mod = MODULES.find(m => m.id === id);
-  if (mod) loadModule(mod);
-}
+    async function loadModule(mod) {
+        const viewEl = document.getElementById('view-' + mod.id);
+        if (!viewEl || loadedModules.has(mod.id)) return;
+        loadedModules.add(mod.id);
+        try {
+            const resp = await fetch(mod.url, { cache: 'no-cache' });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const text = await resp.text();
+            const { html, scripts } = extractModuleParts(text);
+            viewEl.innerHTML = html;
+            executeModuleScripts(viewEl, scripts);
+        } catch (e) {
+            loadedModules.delete(mod.id);
+            const isFileProto = location.protocol === 'file:';
+            viewEl.innerHTML =
+                '<div class="card"><div class="status err" style="display:block;">' +
+                '✗ 加载栏目「' + escapeHtml(mod.name) + '」（' + escapeHtml(mod.url) + '）失败：' + escapeHtml(e.message || e) +
+                (isFileProto ? '。当前为 file:// 协议打开，浏览器可能拦截本地 fetch 请求，建议通过本地静态服务器（如 Live Server / python -m http.server）访问 index.html。' : '') +
+                '</div></div>';
+        }
+    }
 
-async function initApp() {
-  const tabsEl = $('#tabs');
-  const viewsEl = $('#views');
+    function switchTo(id) {
+        $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.id === id));
+        $$('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + id));
+        const mod = MODULES.find(m => m.id === id);
+        if (mod) loadModule(mod);
+    }
 
-  MODULES.forEach((m, idx) => {
-    const btn = document.createElement('button');
-    btn.className = 'tab' + (idx === 0 ? ' active' : '');
-    btn.dataset.id = m.id;
-    btn.textContent = m.name;
-    btn.addEventListener('click', () => switchTo(m.id));
-    tabsEl.appendChild(btn);
+    async function initApp() {
+        const tabsEl = $('#tabs');
+        const viewsEl = $('#views');
 
-    const view = document.createElement('section');
-    view.className = 'view' + (idx === 0 ? ' active' : '');
-    view.id = 'view-' + m.id;
-    viewsEl.appendChild(view);
-  });
+        MODULES.forEach((m, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'tab' + (idx === 0 ? ' active' : '');
+            btn.dataset.id = m.id;
+            btn.textContent = m.name;
+            btn.addEventListener('click', () => switchTo(m.id));
+            tabsEl.appendChild(btn);
 
-  // 优先加载首个栏目，随后预加载其余栏目
-  if (MODULES.length > 0) {
-    await loadModule(MODULES[0]);
-    MODULES.slice(1).forEach(m => loadModule(m));
-  }
-}
+            const view = document.createElement('section');
+            view.className = 'view' + (idx === 0 ? ' active' : '');
+            view.id = 'view-' + m.id;
+            viewsEl.appendChild(view);
+        });
 
-initApp();
+        // 优先加载首个栏目，随后预加载其余栏目
+        if (MODULES.length > 0) {
+            await loadModule(MODULES[0]);
+            MODULES.slice(1).forEach(m => loadModule(m));
+        }
+    }
+
+    initApp();
 </script>
 </body>
 </html>

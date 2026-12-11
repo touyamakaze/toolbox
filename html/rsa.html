@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>RSA密钥工具</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="card">
+    <h2><span class="num">1</span>生成 RSA 密钥对</h2>
+    <div class="actions">
+        <label class="inline" for="genBits">密钥长度：
+            <select id="genBits">
+                <option value="1024">1024 位</option>
+                <option value="2048" selected>2048 位</option>
+                <option value="3072">3072 位</option>
+                <option value="4096">4096 位</option>
+            </select>
+        </label>
+        <button id="btnGen">生成密钥对</button>
+    </div>
+    <div class="out">
+        <div class="row">
+            <div class="field">
+                <div class="label-row">
+                    <label>私钥 (PKCS#8 PEM)</label>
+                    <button class="secondary" id="btnCopyGenPriv">复制私钥</button>
+                </div>
+                <textarea id="genPriv" rows="7" readonly placeholder="点击上方按钮生成…"></textarea>
+            </div>
+            <div class="field">
+                <div class="label-row">
+                    <label>公钥 (X.509 PEM)</label>
+                    <button class="secondary" id="btnCopyGenPub">复制公钥</button>
+                </div>
+                <textarea id="genPub" rows="7" readonly placeholder="点击上方按钮生成…"></textarea>
+            </div>
+        </div>
+        <div class="hint">生成后可点击文本框全选，或使用下面的按钮将私钥/公钥填入下方各操作区。</div>
+        <div class="actions"><button class="secondary" id="btnUseGen">填入下方所有表单</button></div>
+    </div>
+    <div class="status" id="genStatus"></div>
+</div>
+
+<div class="card">
+    <h2><span class="num">2</span>校验公私钥是否配对</h2>
+    <div class="row">
+        <div class="field">
+            <div class="label-row">
+                <label>私钥（PKCS#8 或 PKCS#1）</label>
+                <button class="secondary" id="btnClearValPriv">清空</button>
+            </div>
+            <textarea id="valPriv" rows="6" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+        </div>
+        <div class="field">
+            <div class="label-row">
+                <label>公钥（X.509 或 PKCS#1）</label>
+                <button class="secondary" id="btnClearValPub">清空</button>
+            </div>
+            <textarea id="valPub" rows="6" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+        </div>
+    </div>
+    <div class="actions"><button id="btnVal">校验</button></div>
+    <div class="status" id="valStatus"></div>
+</div>
+
+<div class="card">
+    <h2><span class="num">3</span>根据私钥推导公钥</h2>
+    <div class="field">
+        <div class="label-row">
+            <label>私钥</label>
+            <button class="secondary" id="btnClearDerPriv">清空</button>
+        </div>
+        <textarea id="derPriv" rows="6" placeholder="粘贴私钥，将输出对应的公钥"></textarea>
+    </div>
+    <div class="actions"><button id="btnDer">推导公钥</button></div>
+    <div class="out">
+        <div class="field">
+            <div class="label-row">
+                <label>推导出的公钥 (X.509 PEM)</label>
+                <button class="secondary" id="btnCopyDerPub">复制公钥</button>
+            </div>
+            <textarea id="derPub" rows="6" readonly></textarea>
+        </div>
+    </div>
+    <div class="status" id="derStatus"></div>
+</div>
+
+<div class="card">
+    <h2><span class="num">4</span>转为 PKCS#8 / X.509 格式</h2>
+    <div class="row">
+        <div class="field">
+            <div class="label-row">
+                <label>私钥（可留空）</label>
+                <button class="secondary" id="btnClearCnvPriv">清空</button>
+            </div>
+            <textarea id="cnvPriv" rows="6" placeholder="支持 PKCS#1 / PKCS#8，输出 PKCS#8 PEM"></textarea>
+        </div>
+        <div class="field">
+            <div class="label-row">
+                <label>公钥（可留空）</label>
+                <button class="secondary" id="btnClearCnvPub">清空</button>
+            </div>
+            <textarea id="cnvPub" rows="6" placeholder="支持 PKCS#1 / X.509，输出 X.509 PEM"></textarea>
+        </div>
+    </div>
+    <div class="actions"><button id="btnCnv">转换</button></div>
+    <div class="out">
+        <div class="row">
+            <div class="field">
+                <div class="label-row">
+                    <label>PKCS#8 私钥</label>
+                    <button class="secondary" id="btnCopyCnvPriv">复制私钥</button>
+                </div>
+                <textarea id="cnvOutPriv" rows="6" readonly></textarea>
+            </div>
+            <div class="field">
+                <div class="label-row">
+                    <label>X.509 公钥</label>
+                    <button class="secondary" id="btnCopyCnvPub">复制公钥</button>
+                </div>
+                <textarea id="cnvOutPub" rows="6" readonly></textarea>
+            </div>
+        </div>
+    </div>
+    <div class="status" id="cnvStatus"></div>
+</div>
+
+<script>
+    {
+        const { $, setStatusEl, derToPem, normalizePem, importRsaPrivateKey, importRsaPublicKey, jwkModulusBits, copyText } = window.Toolbox;
+        const root = document.getElementById('view-rsa') || document;
+        const q = sel => $(sel, root);
+
+        const SUBTLE_OK = !!(window.crypto && window.crypto.subtle);
+        if (!SUBTLE_OK) {
+            ['#btnGen', '#btnVal', '#btnDer', '#btnCnv', '#btnUseGen'].forEach(id => {
+                const b = q(id); if (b) b.disabled = true;
+            });
+            const gs = q('#genStatus');
+            gs.className = 'status err';
+            gs.textContent = '⚠ 当前环境不支持 WebCrypto（crypto.subtle），RSA 相关功能不可用。请通过 https / localhost / file:// 打开页面。';
+        }
+
+        async function doGenerate() {
+            const statusEl = q('#genStatus');
+            statusEl.className = 'status';
+            if (!SUBTLE_OK) return setStatusEl(statusEl, '当前环境不支持 WebCrypto', 'err');
+            const btn = q('#btnGen');
+            btn.disabled = true;
+            const bits = parseInt(q('#genBits').value, 10);
+            const orig = btn.textContent;
+            btn.textContent = '生成中…';
+            try {
+                const kp = await crypto.subtle.generateKey(
+                    { name: 'RSASSA-PKCS1-v1_5', modulusLength: bits, publicExponent: new Uint8Array([0x01, 0x00, 0x01]), hash: 'SHA-256' },
+                    true, ['sign', 'verify']
+                );
+                const pkcs8 = await crypto.subtle.exportKey('pkcs8', kp.privateKey);
+                const spki = await crypto.subtle.exportKey('spki', kp.publicKey);
+                q('#genPriv').value = derToPem(pkcs8, 'PRIVATE KEY');
+                q('#genPub').value = derToPem(spki, 'PUBLIC KEY');
+                setStatusEl(statusEl, '✓ 已生成 RSA ' + bits + ' 位密钥对', 'ok');
+            } catch (e) {
+                setStatusEl(statusEl, '生成失败：' + (e.message || e) + '（部分浏览器对 ' + bits + ' 位 RSA 密钥生成有限制，可换其他长度）', 'err');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = orig;
+            }
+        }
+
+        async function doValidate() {
+            const statusEl = q('#valStatus');
+            statusEl.className = 'status';
+            if (!SUBTLE_OK) return setStatusEl(statusEl, '当前环境不支持 WebCrypto', 'err');
+            const privRaw = q('#valPriv').value.trim();
+            const pubRaw = q('#valPub').value.trim();
+            if (!privRaw) return setStatusEl(statusEl, '请填写私钥', 'err');
+            if (!pubRaw) return setStatusEl(statusEl, '请填写公钥', 'err');
+            try {
+                const privPem = normalizePem(privRaw, 'private');
+                const pubPem = normalizePem(pubRaw, 'public');
+                const priv = await importRsaPrivateKey(privPem);
+                const pub = await importRsaPublicKey(pubPem);
+                const privJwk = await crypto.subtle.exportKey('jwk', priv);
+                const pubJwk = await crypto.subtle.exportKey('jwk', pub);
+                const match = privJwk.n === pubJwk.n && privJwk.e === pubJwk.e;
+                const bits = jwkModulusBits(pubJwk.n);
+                setStatusEl(statusEl,
+                    match ? '✓ 公私钥匹配（RSA ' + bits + ' 位，模数 n 与公钥指数 e 一致）' : '✗ 公私钥不匹配（公钥为 RSA ' + bits + ' 位）',
+                    match ? 'ok' : 'err');
+            } catch (e) {
+                setStatusEl(statusEl, '校验失败：' + (e.message || e), 'err');
+            }
+        }
+
+        async function doDerive() {
+            const statusEl = q('#derStatus');
+            statusEl.className = 'status';
+            if (!SUBTLE_OK) return setStatusEl(statusEl, '当前环境不支持 WebCrypto', 'err');
+            q('#derPub').value = '';
+            const privRaw = q('#derPriv').value.trim();
+            if (!privRaw) return setStatusEl(statusEl, '请填写私钥', 'err');
+            try {
+                const privPem = normalizePem(privRaw, 'private');
+                const priv = await importRsaPrivateKey(privPem);
+                const privJwk = await crypto.subtle.exportKey('jwk', priv);
+                const pubJwk = { kty: 'RSA', n: privJwk.n, e: privJwk.e, alg: 'RS256', ext: true, key_ops: ['verify'] };
+                const pub = await crypto.subtle.importKey('jwk', pubJwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, true, ['verify']);
+                const spki = await crypto.subtle.exportKey('spki', pub);
+                q('#derPub').value = derToPem(spki, 'PUBLIC KEY');
+                const bits = jwkModulusBits(privJwk.n);
+                setStatusEl(statusEl, '✓ 已根据私钥推导出公钥（RSA ' + bits + ' 位）', 'ok');
+            } catch (e) {
+                setStatusEl(statusEl, '推导失败：' + (e.message || e), 'err');
+            }
+        }
+
+        async function doConvert() {
+            const statusEl = q('#cnvStatus');
+            statusEl.className = 'status';
+            if (!SUBTLE_OK) return setStatusEl(statusEl, '当前环境不支持 WebCrypto', 'err');
+            q('#cnvOutPriv').value = '';
+            q('#cnvOutPub').value = '';
+            const privRaw = q('#cnvPriv').value.trim();
+            const pubRaw = q('#cnvPub').value.trim();
+            if (!privRaw && !pubRaw) return setStatusEl(statusEl, '请至少填写私钥或公钥', 'err');
+            try {
+                let bits = 0;
+                if (privRaw) {
+                    const privPem = normalizePem(privRaw, 'private');
+                    const priv = await importRsaPrivateKey(privPem);
+                    const pkcs8 = await crypto.subtle.exportKey('pkcs8', priv);
+                    q('#cnvOutPriv').value = derToPem(pkcs8, 'PRIVATE KEY');
+                    const privJwk = await crypto.subtle.exportKey('jwk', priv);
+                    bits = jwkModulusBits(privJwk.n);
+                }
+                if (pubRaw) {
+                    const pubPem = normalizePem(pubRaw, 'public');
+                    const pub = await importRsaPublicKey(pubPem);
+                    const spki = await crypto.subtle.exportKey('spki', pub);
+                    q('#cnvOutPub').value = derToPem(spki, 'PUBLIC KEY');
+                    if (!bits) {
+                        const pubJwk = await crypto.subtle.exportKey('jwk', pub);
+                        bits = jwkModulusBits(pubJwk.n);
+                    }
+                }
+                setStatusEl(statusEl, '✓ 转换完成' + (bits ? '（RSA ' + bits + ' 位）' : ''), 'ok');
+            } catch (e) {
+                setStatusEl(statusEl, '转换失败：' + (e.message || e), 'err');
+            }
+        }
+
+        function fillFromGenerated() {
+            const statusEl = q('#genStatus');
+            const priv = q('#genPriv').value;
+            const pub = q('#genPub').value;
+            if (!priv || !pub) return setStatusEl(statusEl, '请先生成密钥对', 'err');
+            q('#valPriv').value = priv; q('#valPub').value = pub;
+            q('#derPriv').value = priv;
+            q('#cnvPriv').value = priv; q('#cnvPub').value = pub;
+            q('#valStatus').className = 'status';
+            q('#derStatus').className = 'status';
+            q('#cnvStatus').className = 'status';
+            q('#derPub').value = '';
+            q('#cnvOutPriv').value = '';
+            q('#cnvOutPub').value = '';
+            setStatusEl(statusEl, '✓ 已将密钥对填入下方各表单', 'ok');
+        }
+
+        q('#btnGen').addEventListener('click', doGenerate);
+        q('#btnVal').addEventListener('click', doValidate);
+        q('#btnDer').addEventListener('click', doDerive);
+        q('#btnCnv').addEventListener('click', doConvert);
+        q('#btnUseGen').addEventListener('click', fillFromGenerated);
+
+        q('#btnCopyGenPriv').addEventListener('click', async () => {
+            const val = q('#genPriv').value;
+            if (!val) return setStatusEl(q('#genStatus'), '✗ 私钥为空', 'err');
+            const ok = await copyText(val);
+            if (ok) setStatusEl(q('#genStatus'), '✓ 已复制私钥', 'ok');
+            else setStatusEl(q('#genStatus'), '✗ 复制失败', 'err');
+        });
+        q('#btnCopyGenPub').addEventListener('click', async () => {
+            const val = q('#genPub').value;
+            if (!val) return setStatusEl(q('#genStatus'), '✗ 公钥为空', 'err');
+            const ok = await copyText(val);
+            if (ok) setStatusEl(q('#genStatus'), '✓ 已复制公钥', 'ok');
+            else setStatusEl(q('#genStatus'), '✗ 复制失败', 'err');
+        });
+
+        q('#btnCopyDerPub').addEventListener('click', async () => {
+            const val = q('#derPub').value;
+            if (!val) return setStatusEl(q('#derStatus'), '✗ 公钥为空', 'err');
+            const ok = await copyText(val);
+            if (ok) setStatusEl(q('#derStatus'), '✓ 已复制公钥', 'ok');
+            else setStatusEl(q('#derStatus'), '✗ 复制失败', 'err');
+        });
+
+        q('#btnCopyCnvPriv').addEventListener('click', async () => {
+            const val = q('#cnvOutPriv').value;
+            if (!val) return setStatusEl(q('#cnvStatus'), '✗ 私钥为空', 'err');
+            const ok = await copyText(val);
+            if (ok) setStatusEl(q('#cnvStatus'), '✓ 已复制私钥', 'ok');
+            else setStatusEl(q('#cnvStatus'), '✗ 复制失败', 'err');
+        });
+        q('#btnCopyCnvPub').addEventListener('click', async () => {
+            const val = q('#cnvOutPub').value;
+            if (!val) return setStatusEl(q('#cnvStatus'), '✗ 公钥为空', 'err');
+            const ok = await copyText(val);
+            if (ok) setStatusEl(q('#cnvStatus'), '✓ 已复制公钥', 'ok');
+            else setStatusEl(q('#cnvStatus'), '✗ 复制失败', 'err');
+        });
+
+        q('#btnClearValPriv').addEventListener('click', () => { q('#valPriv').value = ''; q('#valPriv').focus(); });
+        q('#btnClearValPub').addEventListener('click', () => { q('#valPub').value = ''; q('#valPub').focus(); });
+        q('#btnClearDerPriv').addEventListener('click', () => { q('#derPriv').value = ''; q('#derPriv').focus(); });
+        q('#btnClearCnvPriv').addEventListener('click', () => { q('#cnvPriv').value = ''; q('#cnvPriv').focus(); });
+        q('#btnClearCnvPub').addEventListener('click', () => { q('#cnvPub').value = ''; q('#cnvPub').focus(); });
+    }
+</script>
+</body>
+</html>

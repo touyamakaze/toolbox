@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>正则表达式</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="card">
+    <h2><span class="num">1</span>正则表达式测试</h2>
+    <div class="field">
+        <div class="label-row">
+            <label>正则表达式（支持 /pattern/flags 字面量形式，或直接填 pattern）</label>
+            <button class="secondary" id="rxClearPattern">清空</button>
+        </div>
+        <input type="text" id="rxPattern" placeholder="例如：\d+(?:\.\d+)?/g  或   \d+">
+    </div>
+    <div class="field" style="margin-top:14px">
+        <div class="label-row">
+            <label>测试内容</label>
+            <button class="secondary" id="rxClearText">清空</button>
+        </div>
+        <textarea id="rxText" rows="8" placeholder="输入需要匹配的文本…"></textarea>
+    </div>
+    <div class="hint" style="margin-bottom: 10px;">支持的标志：g（全局）、i（忽略大小写）、m（多行）、s（点号匹配换行）、u（Unicode）、y（粘性）、d（indices）、v（unicodeSets）。</div>
+    <div class="status" id="rxStatus" style="margin-top: 0;"></div>
+</div>
+
+<div class="card">
+    <h2><span class="num">2</span>匹配结果</h2>
+    <div class="field" style="margin-bottom:14px">
+        <div class="label-row">
+            <label>高亮预览（匹配位置）</label>
+        </div>
+        <div id="rxHighlight"></div>
+    </div>
+    <div class="field">
+        <div class="label-row">
+            <label>命中的字段（每行一个）</label>
+            <button class="secondary" id="rxCopy">复制结果</button>
+        </div>
+        <textarea id="rxResult" rows="10" readonly placeholder="命中的字段（每行一个）"></textarea>
+    </div>
+    <div class="status" id="rxResultStatus" style="margin-top: 10px;"></div>
+</div>
+
+<script>
+    {
+        const { $, escapeHtml, setStatusEl, copyText } = window.Toolbox;
+        const root = document.getElementById('view-regex') || document;
+        const q = sel => $(sel, root);
+        const patEl = q('#rxPattern');
+        const textEl = q('#rxText');
+        const resEl = q('#rxResult');
+        const highlightEl = q('#rxHighlight');
+        const statusEl = q('#rxStatus');
+        const resultStatusEl = q('#rxResultStatus');
+
+        const FLAGS_RE = /^[dgimsuvy]*$/;
+
+        function parseRegexInput(raw) {
+            const s = (raw || '').trim();
+            if (!s) throw new Error('请输入正则表达式');
+            let pattern, flags;
+            const lastSlash = s.lastIndexOf('/');
+            if (s[0] === '/' && lastSlash > 0 && FLAGS_RE.test(s.slice(lastSlash + 1))) {
+                pattern = s.slice(1, lastSlash);
+                flags = s.slice(lastSlash + 1);
+            } else {
+                pattern = s;
+                flags = '';
+            }
+            if (!flags.includes('g')) flags += 'g';
+            return { pattern, flags };
+        }
+
+        function doAutoMatch() {
+            statusEl.className = 'status';
+            resultStatusEl.className = 'status';
+            resEl.value = '';
+            highlightEl.innerHTML = '';
+            const raw = patEl.value;
+            const txt = textEl.value;
+
+            if (!raw.trim() || !txt) return;
+
+            try {
+                const { pattern, flags } = parseRegexInput(raw);
+                const re = new RegExp(pattern, flags);
+                const lines = [];
+                let count = 0;
+
+                let highlightedText = '';
+                let lastIndex = 0;
+
+                let m;
+                let guard = 0;
+                while ((m = re.exec(txt)) !== null) {
+                    if (++guard > 100000) throw new Error('匹配次数过多，已中止');
+                    if (m[0] === '') { re.lastIndex++; continue; }
+                    count++;
+                    lines.push(m[0]);
+
+                    if (m.index >= lastIndex) {
+                        highlightedText += escapeHtml(txt.slice(lastIndex, m.index)) + '<mark style="background:#fef08a;color:#000;border-radius:2px;">' + escapeHtml(m[0]) + '</mark>';
+                        lastIndex = m.index + m[0].length;
+                    }
+                }
+
+                if (lastIndex < txt.length) {
+                    highlightedText += escapeHtml(txt.slice(lastIndex));
+                }
+
+                highlightEl.innerHTML = highlightedText || escapeHtml(txt);
+                resEl.value = lines.join('\n');
+                setStatusEl(statusEl, count ? '✓ 找到 ' + count + ' 处匹配' : '✓ 未找到匹配结果', count ? 'ok' : 'info');
+            } catch (e) {
+                resEl.value = '';
+                highlightEl.innerHTML = '';
+                setStatusEl(statusEl, '✗ 匹配失败：' + (e.message || e), 'err');
+            }
+        }
+
+        patEl.addEventListener('input', doAutoMatch);
+        textEl.addEventListener('input', doAutoMatch);
+
+        q('#rxCopy').addEventListener('click', async () => {
+            if (!resEl.value) return setStatusEl(resultStatusEl, '✗ 结果为空', 'err');
+            const ok = await copyText(resEl.value);
+            if (ok) setStatusEl(resultStatusEl, '✓ 已复制结果', 'ok');
+            else setStatusEl(resultStatusEl, '✗ 复制失败', 'err');
+        });
+
+        q('#rxClearPattern').addEventListener('click', () => { patEl.value = ''; patEl.focus(); doAutoMatch(); });
+        q('#rxClearText').addEventListener('click', () => { textEl.value = ''; textEl.focus(); doAutoMatch(); });
+    }
+</script>
+</body>
+</html>

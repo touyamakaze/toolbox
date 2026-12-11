@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>时间戳转换</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="card">
+    <h2><span class="num">1</span>当前时间戳</h2>
+    <div class="actions" style="align-items: center; margin-top: 0;">
+        <span id="tsDisplay" style="font-size: 1.5rem; font-family: ui-monospace, monospace; font-weight: bold; color: var(--accent); margin-right: 16px;">-</span>
+        <label class="inline" for="tsUnit">单位：
+            <select id="tsUnit">
+                <option value="s">秒 (s)</option>
+                <option value="ms">毫秒 (ms)</option>
+            </select>
+        </label>
+        <button class="secondary" id="btnCopyTs">复制时间戳</button>
+        <button class="secondary" id="btnFillTs">填入下方输入</button>
+    </div>
+    <div class="hint">注：Unix 时间戳均指 UTC 时间。10 位纯数字若前 4 位为 2000-2100 之间的年份且后续为合法月日时，会优先解析为 yyyyMMddHH 日期；如需强制 Unix 秒，可输入 13 位毫秒时间戳。</div>
+    <div class="status" id="tsStatus1" style="margin-top: 10px;"></div>
+</div>
+
+<div class="card">
+    <h2><span class="num">2</span>时间转换</h2>
+    <div class="row">
+        <div class="field">
+            <div class="label-row">
+                <label>输入时间 / 时间戳 / 日期字符串</label>
+            </div>
+            <textarea id="tsInput" rows="3" spellcheck="false" placeholder="例如：1698372000、2023-10-27 10:00:00、2023-10-27T10:00:00Z"></textarea>
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+                <button class="secondary" id="btnClearTs">清空</button>
+                <button class="secondary" id="btnSwapTs">交换</button>
+            </div>
+            <div style="margin-top: 10px;">
+                <label class="inline" for="inputTz">输入时区（针对不带时区的格式）：
+                    <select id="inputTz" class="tz-select"></select>
+                </label>
+                <div id="inputHint" class="hint" style="margin-top: 6px; color: #059669;"></div>
+                <div id="inputErr" class="hint" style="margin-top: 6px; color: #dc2626;"></div>
+            </div>
+        </div>
+        <div class="field">
+            <div class="label-row">
+                <label>转换结果</label>
+            </div>
+            <textarea id="tsOutput" rows="3" readonly spellcheck="false"></textarea>
+            <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+                <button class="secondary" id="btnCopyOut">复制结果</button>
+            </div>
+            <div style="margin-top: 10px; display: flex; flex-direction: column; gap: 8px;">
+                <label class="inline" for="outputFmt">目标格式：
+                    <select id="outputFmt" style="flex: 1;"></select>
+                </label>
+                <label class="inline" for="outputTz">输出时区（针对不带时区的格式）：
+                    <select id="outputTz" class="tz-select" style="flex: 1;"></select>
+                </label>
+            </div>
+        </div>
+    </div>
+    <div class="status" id="tsStatus2" style="margin-top: 14px;"></div>
+</div>
+
+<script>
+    {
+        const { $, copyText, setStatusEl } = window.Toolbox;
+        const root = document.getElementById('view-timestamp') || document;
+        const q = sel => $(sel, root);
+
+        const TIMEZONES = [
+            { value: '8', label: 'UTC+08:00 北京' },
+            { value: '0', label: 'UTC+00:00 伦敦' },
+            { value: '9', label: 'UTC+09:00 东京' },
+            { value: '-5', label: 'UTC-05:00 纽约' },
+            { value: '-8', label: 'UTC-08:00 洛杉矶' },
+            { value: '5.5', label: 'UTC+05:30 印度' },
+            { value: '1', label: 'UTC+01:00 巴黎' },
+            { value: '-3', label: 'UTC-03:00 圣保罗' },
+        ];
+
+        const DATE_FORMATS = [
+            { id: 'timestamp_s', name: 'Unix 时间戳（秒）', selfTz: true },
+            { id: 'timestamp_ms', name: 'Unix 时间戳（毫秒）', selfTz: true },
+            { id: 'yyyyMMdd', name: 'yyyyMMdd', selfTz: false },
+            { id: 'yyyyMMddHH', name: 'yyyyMMddHH', selfTz: false },
+            { id: 'yyyyMMddHHmmss', name: 'yyyyMMddHHmmss', selfTz: false },
+            { id: 'yyyyMMddHHmmssSSS', name: 'yyyyMMddHHmmssSSS', selfTz: false },
+            { id: 'yyyyMMddHHmmssZ', name: 'yyyyMMddHHmmssZ', selfTz: true },
+            { id: 'yyyy-MM-dd HH:mm:ss', name: 'yyyy-MM-dd HH:mm:ss', selfTz: false },
+            { id: 'yyyy-MM-dd HH:mm:ss SSS', name: 'yyyy-MM-dd HH:mm:ss SSS', selfTz: false },
+            { id: 'yyyy-MM-dd HH:mm:ss.SSS', name: 'yyyy-MM-dd HH:mm:ss.SSS', selfTz: false },
+            { id: 'yyyy/MM/dd HH:mm', name: 'yyyy/MM/dd HH:mm', selfTz: false },
+            { id: 'yyyy/MM/dd HH:mm:ss.SSS', name: 'yyyy/MM/dd HH:mm:ss.SSS', selfTz: false },
+            { id: 'yyyy-MM-ddTHH:mm:ss.SSS', name: "yyyy-MM-dd'T'HH:mm:ss.SSS", selfTz: false },
+            { id: 'yyyy-MM-ddTHH:mm:ssXXX', name: "yyyy-MM-dd'T'HH:mm:ssXXX", selfTz: true },
+            { id: 'yyyy-MM-ddTHH:mm:ss.SSSXXX', name: "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", selfTz: true },
+            { id: 'yyyy-MM-ddTHH:mm:ssz', name: "yyyy-MM-dd'T'HH:mm:ssz", selfTz: true },
+            { id: 'yyyy-MM-ddTHH:mm:ss', name: "yyyy-MM-dd'T'HH:mm:ss", selfTz: false },
+            { id: 'yyyy-MM-dd', name: 'yyyy-MM-dd', selfTz: false },
+            { id: 'HH:mm:ss', name: 'HH:mm:ss', selfTz: false },
+            { id: 'rfc2822', name: 'RFC 2822', selfTz: true },
+            { id: 'cn_datetime', name: 'yyyy年MM月dd日 HH:mm:ss', selfTz: false }
+        ];
+
+        function pad(n, width = 2) { return String(n).padStart(width, '0'); }
+
+        function getTzAbbr(tzOffset) {
+            const map = { '8': 'CST', '9': 'JST', '0': 'UTC', '-5': 'EST', '-8': 'PST', '1': 'CET' };
+            const key = String(tzOffset);
+            if (map[key]) return map[key];
+            const sign = tzOffset >= 0 ? '+' : '-';
+            const abs = Math.abs(tzOffset);
+            const h = String(Math.floor(abs)).padStart(2, '0');
+            const m = String(Math.round((abs - Math.floor(abs)) * 60)).padStart(2, '0');
+            return 'GMT' + sign + h + ':' + m;
+        }
+
+        function formatDate(date, formatId, tzOffset) {
+            const d = new Date(date.getTime() + tzOffset * 3600 * 1000);
+            const yyyy = d.getUTCFullYear();
+            const MM = pad(d.getUTCMonth() + 1);
+            const dd = pad(d.getUTCDate());
+            const HH = pad(d.getUTCHours());
+            const mm = pad(d.getUTCMinutes());
+            const ss = pad(d.getUTCSeconds());
+            const SSS = pad(d.getUTCMilliseconds(), 3);
+
+            const tzSign = tzOffset >= 0 ? '+' : '-';
+            const absTz = Math.abs(tzOffset);
+            const tzH = pad(Math.floor(absTz));
+            const tzM = pad(Math.round((absTz - Math.floor(absTz)) * 60));
+            const tzStr = tzSign + tzH + ':' + tzM;
+            const tzStrNoColon = tzSign + tzH + tzM;
+
+            switch(formatId) {
+                case 'timestamp_s': return String(Math.floor(date.getTime() / 1000));
+                case 'timestamp_ms': return String(date.getTime());
+                case 'yyyyMMdd': return `${yyyy}${MM}${dd}`;
+                case 'yyyyMMddHH': return `${yyyy}${MM}${dd}${HH}`;
+                case 'yyyyMMddHHmmss': return `${yyyy}${MM}${dd}${HH}${mm}${ss}`;
+                case 'yyyyMMddHHmmssSSS': return `${yyyy}${MM}${dd}${HH}${mm}${ss}${SSS}`;
+                case 'yyyyMMddHHmmssZ': return `${yyyy}${MM}${dd}${HH}${mm}${ss}${tzStrNoColon}`;
+                case 'yyyy-MM-dd HH:mm:ss': return `${yyyy}-${MM}-${dd} ${HH}:${mm}:${ss}`;
+                case 'yyyy-MM-dd HH:mm:ss SSS': return `${yyyy}-${MM}-${dd} ${HH}:${mm}:${ss} ${SSS}`;
+                case 'yyyy-MM-dd HH:mm:ss.SSS': return `${yyyy}-${MM}-${dd} ${HH}:${mm}:${ss}.${SSS}`;
+                case 'yyyy/MM/dd HH:mm': return `${yyyy}/${MM}/${dd} ${HH}:${mm}`;
+                case 'yyyy/MM/dd HH:mm:ss.SSS': return `${yyyy}/${MM}/${dd} ${HH}:${mm}:${ss}.${SSS}`;
+                case 'yyyy-MM-ddTHH:mm:ss': return `${yyyy}-${MM}-${dd}T${HH}:${mm}:${ss}`;
+                case 'yyyy-MM-ddTHH:mm:ss.SSS': return `${yyyy}-${MM}-${dd}T${HH}:${mm}:${ss}.${SSS}`;
+                case 'yyyy-MM-ddTHH:mm:ssXXX': return `${yyyy}-${MM}-${dd}T${HH}:${mm}:${ss}${tzStr}`;
+                case 'yyyy-MM-ddTHH:mm:ss.SSSXXX': return `${yyyy}-${MM}-${dd}T${HH}:${mm}:${ss}.${SSS}${tzStr}`;
+                case 'yyyy-MM-ddTHH:mm:ssz': return `${yyyy}-${MM}-${dd}T${HH}:${mm}:${ss}${getTzAbbr(tzOffset)}`;
+                case 'yyyy-MM-dd': return `${yyyy}-${MM}-${dd}`;
+                case 'HH:mm:ss': return `${HH}:${mm}:${ss}`;
+                case 'rfc2822': {
+                    const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+                    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+                    return `${days[d.getUTCDay()]}, ${dd} ${months[d.getUTCMonth()]} ${yyyy} ${HH}:${mm}:${ss} ${tzStrNoColon}`;
+                }
+                case 'cn_datetime': return `${yyyy}年${MM}月${dd}日 ${HH}:${mm}:${ss}`;
+                default: return '';
+            }
+        }
+
+        function parseInput(str, defaultTzOffset) {
+            str = str.trim();
+            if (!str) throw new Error('内容为空');
+
+            if (/^\d+$/.test(str)) {
+                if (str.length === 10) {
+                    if (str.startsWith('20') && parseInt(str.slice(0,4)) <= 2100) {
+                        const yyyy = parseInt(str.slice(0,4), 10);
+                        const MM = parseInt(str.slice(4,6), 10);
+                        const dd = parseInt(str.slice(6,8), 10);
+                        const HH = parseInt(str.slice(8,10), 10);
+                        const d = new Date(Date.UTC(yyyy, MM-1, dd, HH));
+                        if (d.getUTCFullYear() === yyyy && d.getUTCMonth() === MM-1 && d.getUTCDate() === dd && d.getUTCHours() === HH) {
+                            return { date: new Date(d.getTime() - defaultTzOffset * 3600 * 1000), formatName: 'yyyyMMddHH', selfTz: false };
+                        }
+                    }
+                    return { date: new Date(parseInt(str, 10) * 1000), formatName: 'Unix 时间戳（秒）', selfTz: true };
+                }
+                if (str.length === 13) {
+                    return { date: new Date(parseInt(str, 10)), formatName: 'Unix 时间戳（毫秒）', selfTz: true };
+                }
+
+                let yyyy, MM, dd, HH = 0, mm = 0, ss = 0, SSS = 0;
+                if (str.length === 8) {
+                    yyyy = parseInt(str.slice(0,4), 10); MM = parseInt(str.slice(4,6), 10); dd = parseInt(str.slice(6,8), 10);
+                    const d = new Date(Date.UTC(yyyy, MM-1, dd));
+                    if (d.getUTCFullYear() !== yyyy || d.getUTCMonth() !== MM-1 || d.getUTCDate() !== dd) throw new Error('无效日期');
+                    return { date: new Date(d.getTime() - defaultTzOffset * 3600 * 1000), formatName: 'yyyyMMdd', selfTz: false };
+                }
+                if (str.length === 14) {
+                    yyyy = parseInt(str.slice(0,4), 10); MM = parseInt(str.slice(4,6), 10); dd = parseInt(str.slice(6,8), 10); HH = parseInt(str.slice(8,10), 10); mm = parseInt(str.slice(10,12), 10); ss = parseInt(str.slice(12,14), 10);
+                    const d = new Date(Date.UTC(yyyy, MM-1, dd, HH, mm, ss));
+                    if (d.getUTCFullYear() !== yyyy || d.getUTCMonth() !== MM-1 || d.getUTCDate() !== dd || d.getUTCHours() !== HH || d.getUTCMinutes() !== mm || d.getUTCSeconds() !== ss) throw new Error('无效日期');
+                    return { date: new Date(d.getTime() - defaultTzOffset * 3600 * 1000), formatName: 'yyyyMMddHHmmss', selfTz: false };
+                }
+                if (str.length === 17) {
+                    yyyy = parseInt(str.slice(0,4), 10); MM = parseInt(str.slice(4,6), 10); dd = parseInt(str.slice(6,8), 10); HH = parseInt(str.slice(8,10), 10); mm = parseInt(str.slice(10,12), 10); ss = parseInt(str.slice(12,14), 10); SSS = parseInt(str.slice(14,17), 10);
+                    const d = new Date(Date.UTC(yyyy, MM-1, dd, HH, mm, ss, SSS));
+                    if (d.getUTCFullYear() !== yyyy || d.getUTCMonth() !== MM-1 || d.getUTCDate() !== dd || d.getUTCHours() !== HH || d.getUTCMinutes() !== mm || d.getUTCSeconds() !== ss) throw new Error('无效日期');
+                    return { date: new Date(d.getTime() - defaultTzOffset * 3600 * 1000), formatName: 'yyyyMMddHHmmssSSS', selfTz: false };
+                }
+            }
+
+            let m = str.match(/^(\d{14})(Z|[+-]\d{4})$/);
+            if (m) {
+                const yyyy = parseInt(m[1].slice(0,4), 10);
+                const MM = parseInt(m[1].slice(4,6), 10);
+                const dd = parseInt(m[1].slice(6,8), 10);
+                const HH = parseInt(m[1].slice(8,10), 10);
+                const mm = parseInt(m[1].slice(10,12), 10);
+                const ss = parseInt(m[1].slice(12,14), 10);
+                const tzStr = m[2];
+                let tzOffset = 0;
+                if (tzStr !== 'Z') {
+                    const sign = tzStr[0] === '-' ? -1 : 1;
+                    const tzH = parseInt(tzStr.slice(1,3), 10);
+                    const tzM = parseInt(tzStr.slice(3,5), 10);
+                    tzOffset = sign * (tzH + tzM / 60);
+                }
+                const utcTime = Date.UTC(yyyy, MM-1, dd, HH, mm, ss);
+                const checkD = new Date(utcTime);
+                if (checkD.getUTCFullYear() !== yyyy || checkD.getUTCMonth() !== MM-1 || checkD.getUTCDate() !== dd || checkD.getUTCHours() !== HH || checkD.getUTCMinutes() !== mm || checkD.getUTCSeconds() !== ss) throw new Error('无效的日期时间');
+                return { date: new Date(utcTime - tzOffset * 3600 * 1000), formatName: 'yyyyMMddHHmmssZ', selfTz: true };
+            }
+
+            const dateRegex = /^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:[.\s](\d{1,3}))?)?\s*(Z|[+-]\d{2}:?\d{2}|[A-Z]{2,4})?$/i;
+            m = str.match(dateRegex);
+            if (m) {
+                const yyyy = parseInt(m[1], 10);
+                const MM = parseInt(m[2], 10);
+                const dd = parseInt(m[3], 10);
+                const HH = m[4] ? parseInt(m[4], 10) : 0;
+                const mm = m[5] ? parseInt(m[5], 10) : 0;
+                const ss = m[6] ? parseInt(m[6], 10) : 0;
+                const SSS = m[7] ? parseInt(m[7].padEnd(3, '0'), 10) : 0;
+                const tzStr = m[8];
+
+                let selfTz = false;
+                let tzOffset = defaultTzOffset;
+
+                if (tzStr) {
+                    selfTz = true;
+                    if (tzStr.toUpperCase() === 'Z' || tzStr.toUpperCase() === 'UTC' || tzStr.toUpperCase() === 'GMT') tzOffset = 0;
+                    else if (tzStr.toUpperCase() === 'JST') tzOffset = 9;
+                    else if (tzStr.toUpperCase() === 'CST') tzOffset = 8;
+                    else if (tzStr.toUpperCase() === 'EST') tzOffset = -5;
+                    else if (tzStr.toUpperCase() === 'PST') tzOffset = -8;
+                    else {
+                        const sign = tzStr[0] === '-' ? -1 : 1;
+                        const tzH = parseInt(tzStr.slice(1,3), 10);
+                        const tzM = parseInt(tzStr.slice(tzStr.includes(':') ? 4 : 3), 10);
+                        tzOffset = sign * (tzH + tzM / 60);
+                    }
+                }
+
+                const utcTime = Date.UTC(yyyy, MM - 1, dd, HH, mm, ss, SSS);
+                const checkD = new Date(utcTime);
+                if (checkD.getUTCFullYear() !== yyyy || checkD.getUTCMonth() !== MM - 1 || checkD.getUTCDate() !== dd || checkD.getUTCHours() !== HH || checkD.getUTCMinutes() !== mm || checkD.getUTCSeconds() !== ss) {
+                    throw new Error('无效的日期时间（例如存在 2 月 30 日或 25 点）');
+                }
+
+                let fmtName = '';
+                const isT = str.includes('T') || str.includes('t');
+                const hasSlash = str.includes('/');
+                const hasCN = str.includes('年');
+
+                if (m[4]) {
+                    if (hasSlash) fmtName = 'yyyy/MM/dd';
+                    else if (hasCN) fmtName = 'yyyy年MM月dd日';
+                    else fmtName = 'yyyy-MM-dd';
+
+                    fmtName += isT ? "'T'HH:mm" : " HH:mm";
+                    if (m[6]) fmtName += ':ss';
+                    if (m[7]) fmtName += '.SSS';
+                } else {
+                    if (hasSlash) fmtName = 'yyyy/MM/dd';
+                    else if (hasCN) fmtName = 'yyyy年MM月dd日';
+                    else fmtName = 'yyyy-MM-dd';
+                }
+
+                if (tzStr) {
+                    if (tzStr.toUpperCase() === 'Z') fmtName += " 'Z'";
+                    else if (/^[+-]\d{2}:\d{2}$/.test(tzStr)) fmtName += ' XXX';
+                    else if (/^[+-]\d{4}$/.test(tzStr)) fmtName += ' Z';
+                    else fmtName += ' z';
+                }
+
+                return {
+                    date: new Date(utcTime - tzOffset * 3600 * 1000),
+                    formatName: fmtName,
+                    selfTz: selfTz
+                };
+            }
+
+            m = str.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?(?:[.\s](\d{1,3}))?$/);
+            if (m) {
+                const HH = parseInt(m[1], 10), mm = parseInt(m[2], 10), ss = m[3] ? parseInt(m[3], 10) : 0;
+                const SSS = m[4] ? parseInt(m[4].padEnd(3, '0'), 10) : 0;
+                if (HH > 23 || mm > 59 || ss > 59) throw new Error('无效的时间');
+                const now = new Date();
+                const yyyy = now.getUTCFullYear(), MM = now.getUTCMonth() + 1, dd = now.getUTCDate();
+                const utcTime = Date.UTC(yyyy, MM - 1, dd, HH, mm, ss, SSS);
+                return { date: new Date(utcTime - defaultTzOffset * 3600 * 1000), formatName: 'HH:mm:ss', selfTz: false };
+            }
+
+            m = str.match(/^(?:[A-Za-z]{3},\s*)?(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+(\d{2}):(\d{2}):(\d{2})\s+(?:([+-]\d{4})|([A-Za-z]{1,4}))$/);
+            if (m) {
+                const months = { Jan:0, Feb:1, Mar:2, Apr:3, May:4, Jun:5, Jul:6, Aug:7, Sep:8, Oct:9, Nov:10, Dec:11 };
+                const dd = parseInt(m[1], 10);
+                const MM = months[m[2]];
+                if (MM === undefined) throw new Error('无效的月份');
+                const yyyy = parseInt(m[3], 10);
+                const HH = parseInt(m[4], 10), mm = parseInt(m[5], 10), ss = parseInt(m[6], 10);
+                const tzStr = m[7] || m[8];
+                let tzOffset = 0;
+                if (tzStr) {
+                    if (tzStr.toUpperCase() === 'GMT' || tzStr.toUpperCase() === 'UTC') tzOffset = 0;
+                    else if (tzStr.toUpperCase() === 'JST') tzOffset = 9;
+                    else if (tzStr.toUpperCase() === 'CST') tzOffset = 8;
+                    else if (tzStr.toUpperCase() === 'EST') tzOffset = -5;
+                    else if (tzStr.toUpperCase() === 'PST') tzOffset = -8;
+                    else {
+                        const sign = tzStr[0] === '-' ? -1 : 1;
+                        const tzH = parseInt(tzStr.slice(1,3), 10);
+                        const tzM = parseInt(tzStr.slice(3,5), 10);
+                        tzOffset = sign * (tzH + tzM / 60);
+                    }
+                }
+                const utcTime = Date.UTC(yyyy, MM, dd, HH, mm, ss);
+                const checkD = new Date(utcTime);
+                if (checkD.getUTCMonth() !== MM || checkD.getUTCDate() !== dd) throw new Error('无效日期');
+                return { date: new Date(utcTime - tzOffset * 3600 * 1000), formatName: 'RFC 2822', selfTz: true };
+            }
+
+            throw new Error('无法识别的时间格式，请检查输入是否正确');
+        }
+
+        const tsDisplay = q('#tsDisplay');
+        const tsUnit = q('#tsUnit');
+        const tsStatus1 = q('#tsStatus1');
+        const tsStatus2 = q('#tsStatus2');
+        const inputEl = q('#tsInput');
+        const outputEl = q('#tsOutput');
+        const inputTzEl = q('#inputTz');
+        const outputTzEl = q('#outputTz');
+        const inputHint = q('#inputHint');
+        const inputErr = q('#inputErr');
+        const outputFmtEl = q('#outputFmt');
+
+        TIMEZONES.forEach(tz => {
+            inputTzEl.add(new Option(tz.label, tz.value));
+            outputTzEl.add(new Option(tz.label, tz.value));
+        });
+        inputTzEl.value = '8';
+        outputTzEl.value = '8';
+
+        DATE_FORMATS.forEach(f => {
+            outputFmtEl.add(new Option(f.name, f.id));
+        });
+        outputFmtEl.value = 'timestamp_s';
+
+        let currentDate = null;
+
+        function updateTs() {
+            const now = Date.now();
+            if (tsUnit.value === 's') {
+                tsDisplay.textContent = Math.floor(now / 1000);
+            } else {
+                tsDisplay.textContent = now;
+            }
+        }
+        setInterval(updateTs, 100);
+        updateTs();
+
+        function updateOutput() {
+            if (!currentDate) {
+                outputEl.value = '';
+                return;
+            }
+            const fmtId = outputFmtEl.value;
+            const fmt = DATE_FORMATS.find(f => f.id === fmtId);
+            let outTz = parseFloat(outputTzEl.value);
+            if (fmt.selfTz) {
+                outTz = 0;
+            }
+            outputEl.value = formatDate(currentDate, fmtId, outTz);
+        }
+
+        function doParse() {
+            inputHint.textContent = '';
+            inputErr.textContent = '';
+            outputEl.value = '';
+            currentDate = null;
+
+            const str = inputEl.value.trim();
+            if (!str) {
+                inputTzEl.disabled = false;
+                return;
+            }
+
+            const tzOffset = parseFloat(inputTzEl.value);
+            try {
+                const res = parseInput(str, tzOffset);
+                currentDate = res.date;
+                inputHint.textContent = `✓ 已识别格式：${res.formatName}`;
+
+                if (res.selfTz) {
+                    inputTzEl.disabled = true;
+                } else {
+                    inputTzEl.disabled = false;
+                }
+
+                updateOutput();
+            } catch (e) {
+                inputErr.textContent = `✗ ${e.message}`;
+                inputTzEl.disabled = false;
+            }
+        }
+
+        function syncOutputTzState() {
+            const fmt = DATE_FORMATS.find(f => f.id === outputFmtEl.value);
+            if (fmt.selfTz) {
+                outputTzEl.disabled = true;
+            } else {
+                outputTzEl.disabled = false;
+            }
+            updateOutput();
+        }
+
+        let debounceTimer;
+        inputEl.addEventListener('input', () => {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(doParse, 300);
+        });
+
+        inputTzEl.addEventListener('change', doParse);
+        outputFmtEl.addEventListener('change', syncOutputTzState);
+        outputTzEl.addEventListener('change', updateOutput);
+        tsUnit.addEventListener('change', updateTs);
+
+        q('#btnFillTs').addEventListener('click', () => {
+            inputEl.value = tsDisplay.textContent;
+            doParse();
+        });
+
+        q('#btnSwapTs').addEventListener('click', () => {
+            if (!outputEl.value) return;
+            inputEl.value = outputEl.value;
+            doParse();
+        });
+
+        q('#btnClearTs').addEventListener('click', () => {
+            inputEl.value = '';
+            outputEl.value = '';
+            inputHint.textContent = '';
+            inputErr.textContent = '';
+            currentDate = null;
+            inputTzEl.disabled = false;
+            inputEl.focus();
+        });
+
+        q('#btnCopyTs').addEventListener('click', async () => {
+            tsStatus1.className = 'status';
+            if (!tsDisplay.textContent) return setStatusEl(tsStatus1, '✗ 时间戳为空', 'err');
+            const ok = await copyText(tsDisplay.textContent);
+            if (ok) setStatusEl(tsStatus1, '✓ 已复制时间戳', 'ok');
+            else setStatusEl(tsStatus1, '✗ 复制失败', 'err');
+        });
+
+        q('#btnCopyOut').addEventListener('click', async () => {
+            tsStatus2.className = 'status';
+            if (!outputEl.value) return setStatusEl(tsStatus2, '✗ 结果为空', 'err');
+            const ok = await copyText(outputEl.value);
+            if (ok) setStatusEl(tsStatus2, '✓ 已复制结果', 'ok');
+            else setStatusEl(tsStatus2, '✗ 复制失败', 'err');
+        });
+
+        syncOutputTzState();
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>加签/验签</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="card">
+    <h2><span class="num">1</span>加签/验签</h2>
+    <div class="toolbar">
+        <label class="inline" for="signAlgo">算法：
+            <select id="signAlgo">
+                <option value="pt_rsa">PT RSA</option>
+                <option value="rsa">RSA</option>
+            </select>
+        </label>
+        <button id="btnFormatSignJson" style="display:block">格式化</button>
+    </div>
+    <div class="field">
+        <div class="label-row">
+            <label id="signTextLabel">原文（JSON格式）</label>
+            <button class="secondary" id="btnClearSignText">清空</button>
+        </div>
+        <textarea id="signText" rows="4" placeholder="输入需要加签的原文..."></textarea>
+    </div>
+    <div class="row" style="margin-top: 14px;">
+        <div class="field">
+            <div class="label-row">
+                <label>私钥（用于生成签名）</label>
+                <button class="secondary" id="btnClearSignPriv">清空</button>
+            </div>
+            <textarea id="signPriv" rows="6" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+        </div>
+        <div class="field">
+            <div class="label-row">
+                <label>公钥（用于验证签名）</label>
+                <button class="secondary" id="btnClearSignPub">清空</button>
+            </div>
+            <textarea id="signPub" rows="6" placeholder="-----BEGIN PUBLIC KEY-----"></textarea>
+        </div>
+    </div>
+    <div class="actions">
+        <button id="btnDoSign">生成签名</button>
+        <button id="btnDoVerify">验证签名</button>
+    </div>
+    <div class="status" id="signStatus"></div>
+</div>
+
+<div class="card">
+    <h2><span class="num">2</span>结果与比对</h2>
+    <div class="field" id="signMid1Wrap" style="display:none; margin-bottom: 14px;">
+        <label>中间值1（变换，并排序）</label>
+        <textarea id="signMid1" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" id="signMid2Wrap" style="display:none; margin-bottom: 14px;">
+        <label>中间值2（追加{}）</label>
+        <textarea id="signMid2" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" id="signMid3Wrap" style="display:none; margin-bottom: 14px;">
+        <label>中间值3（SHA256 Hash化）</label>
+        <textarea id="signMid3" rows="2" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" id="signMid4Wrap" style="display:none; margin-bottom: 14px;">
+        <label>中间值4（SHA1withRSA 签名原始字节 → Hex 大写）</label>
+        <textarea id="signMid4" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" id="signMid5Wrap" style="display:none; margin-bottom: 14px;">
+        <label>中间值5（Base64一次）</label>
+        <textarea id="signMid5" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" id="signMid6Wrap" style="display:none; margin-bottom: 14px;">
+        <label>中间值6（Base64二次）</label>
+        <textarea id="signMid6" rows="3" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+
+    <div class="field">
+        <div class="label-row">
+            <label>生成的签名</label>
+            <button class="secondary" id="btnCopySign">复制签名</button>
+        </div>
+        <textarea id="signOutput" rows="4" readonly style="background:#f3f4f6; word-break: break-all;"></textarea>
+    </div>
+    <div class="field" style="margin-top: 14px;">
+        <div class="label-row">
+            <label>比对签名 (可留空，Base64 大小写敏感)</label>
+            <button class="secondary" id="btnClearSignCompare">清空</button>
+        </div>
+        <textarea id="signCompare" rows="3" placeholder="粘贴已有的签名进行比对..."></textarea>
+    </div>
+    <div class="status" id="signCompareStatus"></div>
+</div>
+
+<script>
+    {
+        const { $, setStatusEl, normalizePem, importRsaPrivateKey, importRsaPublicKey, parseJsonStrict, buildObjectStr, copyText } = window.Toolbox;
+        const root = document.getElementById('view-sign') || document;
+        const q = sel => $(sel, root);
+        const algoEl = q('#signAlgo');
+        const btnFormatSignJson = q('#btnFormatSignJson');
+        const signTextLabel = q('#signTextLabel');
+
+        const midWraps = [q('#signMid1Wrap'), q('#signMid2Wrap'), q('#signMid3Wrap'), q('#signMid4Wrap'), q('#signMid5Wrap'), q('#signMid6Wrap')];
+        const midVals = [q('#signMid1'), q('#signMid2'), q('#signMid3'), q('#signMid4'), q('#signMid5'), q('#signMid6')];
+
+        function syncAlgoUI() {
+            const isPtRsa = algoEl.value === 'pt_rsa';
+            signTextLabel.textContent = isPtRsa ? '原文（JSON格式）' : '原文';
+            btnFormatSignJson.style.display = isPtRsa ? '' : 'none';
+            midWraps.forEach(w => w.style.display = isPtRsa ? '' : 'none');
+
+            q('#signStatus').className = 'status';
+            q('#signCompareStatus').className = 'status';
+            midVals.forEach(v => v.value = '');
+            q('#signOutput').value = '';
+            q('#signCompare').value = '';
+        }
+
+        algoEl.addEventListener('change', syncAlgoUI);
+        syncAlgoUI();
+
+        function checkCompare() {
+            const out = q('#signOutput').value.trim();
+            const cmp = q('#signCompare').value.trim();
+            const sEl = q('#signCompareStatus');
+            if (!cmp) { sEl.className = 'status'; return; }
+            if (out === cmp) setStatusEl(sEl, '✓ 签名比对一致', 'ok');
+            else setStatusEl(sEl, '✗ 签名比对不一致', 'err');
+        }
+
+        async function doSign() {
+            const statusEl = q('#signStatus');
+            statusEl.className = 'status';
+            const algo = algoEl.value;
+            const text = q('#signText').value;
+            const privRaw = q('#signPriv').value.trim();
+
+            if (!text) return setStatusEl(statusEl, '请输入原文', 'err');
+            if (!privRaw) return setStatusEl(statusEl, '请输入私钥', 'err');
+
+            try {
+                const privPem = normalizePem(privRaw, 'private');
+                const priv = await importRsaPrivateKey(privPem, algo === 'pt_rsa' ? 'SHA-1' : 'SHA-256');
+
+                if (algo === 'rsa') {
+                    midVals.forEach(v => v.value = '');
+                    const data = new TextEncoder().encode(text);
+                    const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', priv, data);
+                    const sigB64 = btoa(String.fromCharCode(...new Uint8Array(sig)));
+                    q('#signOutput').value = sigB64;
+                    setStatusEl(statusEl, '✓ 加签成功', 'ok');
+                } else if (algo === 'pt_rsa') {
+                    const obj = parseJsonStrict(text);
+
+                    if ('sign' in obj) {
+                        q('#signCompare').value = typeof obj.sign === 'string' ? obj.sign : String(obj.sign);
+                    }
+
+                    let mid1 = buildObjectStr(obj);
+                    midVals[0].value = mid1;
+
+                    let mid2 = '{' + mid1 + '}';
+                    midVals[1].value = mid2;
+
+                    const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(mid2));
+                    const hashHex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+                    midVals[2].value = hashHex;
+
+                    const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', priv, new TextEncoder().encode(hashHex));
+                    const sigBytes = new Uint8Array(sig);
+
+                    const sigHex = Array.from(sigBytes).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+                    midVals[3].value = sigHex;
+
+                    const sigB64_1 = btoa(String.fromCharCode(...sigBytes));
+                    midVals[4].value = sigB64_1;
+
+                    const sigB64_2 = btoa(sigB64_1);
+                    midVals[5].value = sigB64_2;
+
+                    q('#signOutput').value = sigB64_2;
+                    setStatusEl(statusEl, '✓ 加签成功', 'ok');
+                }
+                checkCompare();
+            } catch (e) {
+                q('#signOutput').value = '';
+                setStatusEl(statusEl, '✗ 加签失败：' + (e.message || e), 'err');
+            }
+        }
+
+        async function doVerify() {
+            const statusEl = q('#signStatus');
+            statusEl.className = 'status';
+            const algo = algoEl.value;
+            const text = q('#signText').value;
+            const pubRaw = q('#signPub').value.trim();
+            const sigRaw = (q('#signOutput').value.trim() || q('#signCompare').value.trim()).replace(/\s/g, '');
+
+            if (!text) return setStatusEl(statusEl, '请输入原文', 'err');
+            if (!pubRaw) return setStatusEl(statusEl, '请输入公钥', 'err');
+            if (!sigRaw) return setStatusEl(statusEl, '请先生成签名或输入比对签名', 'err');
+
+            try {
+                const pubPem = normalizePem(pubRaw, 'public');
+                const pub = await importRsaPublicKey(pubPem, algo === 'pt_rsa' ? 'SHA-1' : 'SHA-256');
+
+                if (algo === 'rsa') {
+                    const data = new TextEncoder().encode(text);
+                    const sig = new Uint8Array(atob(sigRaw).split('').map(c => c.charCodeAt(0)));
+                    const isValid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pub, sig, data);
+                    setStatusEl(statusEl, isValid ? '✓ 验签成功，签名有效' : '✗ 验签失败，签名无效', isValid ? 'ok' : 'err');
+                } else if (algo === 'pt_rsa') {
+                    const obj = parseJsonStrict(text);
+                    let mid1 = buildObjectStr(obj);
+                    let mid2 = '{' + mid1 + '}';
+                    midVals[0].value = mid1;
+                    midVals[1].value = mid2;
+                    const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(mid2));
+                    const hashHex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+                    midVals[2].value = hashHex;
+
+                    const sigB64_1 = atob(sigRaw);
+                    const sig = new Uint8Array(atob(sigB64_1).split('').map(c => c.charCodeAt(0)));
+
+                    const isValid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', pub, sig, new TextEncoder().encode(hashHex));
+                    setStatusEl(statusEl, isValid ? '✓ 验签成功，签名有效' : '✗ 验签失败，签名无效', isValid ? 'ok' : 'err');
+                }
+            } catch (e) {
+                setStatusEl(statusEl, '✗ 验签异常：' + (e.message || e), 'err');
+            }
+        }
+
+        q('#btnDoSign').addEventListener('click', doSign);
+        q('#btnDoVerify').addEventListener('click', doVerify);
+        q('#signCompare').addEventListener('input', checkCompare);
+
+        q('#btnFormatSignJson').addEventListener('click', () => {
+            const s = q('#signText').value.trim();
+            if (!s) return;
+            try {
+                const obj = parseJsonStrict(s);
+                q('#signText').value = JSON.stringify(obj, null, 2);
+                setStatusEl(q('#signStatus'), '✓ 格式化成功', 'ok');
+            } catch (e) {
+                setStatusEl(q('#signStatus'), '✗ 格式化失败：' + (e.message || e), 'err');
+            }
+        });
+
+        q('#btnCopySign').addEventListener('click', async () => {
+            const sEl = q('#signCompareStatus');
+            const val = q('#signOutput').value;
+            if (!val) return setStatusEl(sEl, '✗ 签名为空', 'err');
+            const ok = await copyText(val);
+            if (ok) setStatusEl(sEl, '✓ 已复制签名', 'ok');
+            else setStatusEl(sEl, '✗ 复制失败', 'err');
+        });
+
+        q('#btnClearSignText').addEventListener('click', () => { q('#signText').value = ''; q('#signText').focus(); });
+        q('#btnClearSignPriv').addEventListener('click', () => { q('#signPriv').value = ''; q('#signPriv').focus(); });
+        q('#btnClearSignPub').addEventListener('click', () => { q('#signPub').value = ''; q('#signPub').focus(); });
+        q('#btnClearSignCompare').addEventListener('click', () => { q('#signCompare').value = ''; q('#signCompare').focus(); });
+    }
+</script>
+</body>
+</html>
